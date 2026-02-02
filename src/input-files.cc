@@ -27,6 +27,8 @@ Symbol<E> *get_symbol(Context<E> &ctx, std::string_view key) {
   return get_symbol(ctx, key, name);
 }
 
+#if !defined(YOLOD_BAZEL_BUILD)
+// yolod does not support rust
 template <typename E>
 static bool is_rust_symbol(const Symbol<E> &sym) {
   // The legacy Rust mangling scheme is indistinguishtable from C++.
@@ -39,9 +41,12 @@ static bool is_rust_symbol(const Symbol<E> &sym) {
   // "_R" is the prefix of the new Rust mangling scheme.
   return sym.name().starts_with("_R");
 }
+#endif
 
 template <typename E>
 std::string_view demangle(const Symbol<E> &sym) {
+#if !defined(YOLOD_BAZEL_BUILD)
+// yolod does not support rust
   if (is_rust_symbol(sym)) {
     if (std::optional<std::string_view> s = demangle_rust(sym.name()))
       return *s;
@@ -49,6 +54,10 @@ std::string_view demangle(const Symbol<E> &sym) {
     if (std::optional<std::string_view> s = demangle_cpp(sym.name()))
       return *s;
   }
+#else
+  if (std::optional<std::string_view> s = demangle_cpp(sym.name()))
+    return *s;
+#endif
   return sym.name();
 }
 
@@ -64,7 +73,11 @@ std::ostream &operator<<(std::ostream &out, const Symbol<E> &sym) {
 template <typename E>
 InputFile<E>::InputFile(Context<E> &ctx, MappedFile *mf)
   : mf(mf), filename(mf->name) {
+#if defined(YOLOD_BAZEL_BUILD)
+  if (mf->size < static_cast<int64_t>(sizeof(ElfEhdr<E>)))
+#else
   if (mf->size < sizeof(ElfEhdr<E>))
+#endif
     Fatal(ctx) << *this << ": file too small";
   if (memcmp(mf->data, "\177ELF", 4))
     Fatal(ctx) << *this << ": not an ELF file";
@@ -255,7 +268,11 @@ std::vector<ElfRel<E>> decode_crel(Context<E> &ctx, ObjectFile<E> &file,
   std::vector<ElfRel<E>> vec;
   vec.reserve(nrels);
 
+#if defined(YOLOD_BAZEL_BUILD)
+  while (static_cast<int64_t>(vec.size()) < nrels) {
+#else
   while (vec.size() < nrels) {
+#endif
     u8 flags = *p++;
     i64 nflags = is_rela ? 3 : 2;
 
@@ -292,7 +309,11 @@ ComdatGroup *insert_comdat_group(Context<E> &ctx, std::string_view name) {
 template <typename E>
 void ObjectFile<E>::initialize_sections(Context<E> &ctx) {
   // Read sections
+#if defined(YOLOD_BAZEL_BUILD)
+  for (i64 i = 0; i < static_cast<int64_t>(this->elf_sections.size()); i++) {
+#else
   for (i64 i = 0; i < this->elf_sections.size(); i++) {
+#endif
     const ElfShdr<E> &shdr = this->elf_sections[i];
     std::string_view name = this->shstrtab.data() + shdr.sh_name;
 
@@ -489,7 +510,11 @@ void ObjectFile<E>::initialize_sections(Context<E> &ctx) {
   }
 
   // Attach relocation sections to their target sections.
+#if defined(YOLOD_BAZEL_BUILD)
+  for (i64 i = 0; i < static_cast<int64_t>(this->elf_sections.size()); i++) {
+#else
   for (i64 i = 0; i < this->elf_sections.size(); i++) {
+#endif
     const ElfShdr<E> &shdr = this->elf_sections[i];
     if (shdr.sh_type == (E::is_rela ? SHT_RELA : SHT_REL) ||
         shdr.sh_type == SHT_CREL) {
@@ -559,9 +584,19 @@ void ObjectFile<E>::parse_ehframe(Context<E> &ctx) {
       data = data.substr(size + 4);
 
       i64 rel_begin = rel_idx;
+#if defined(YOLOD_BAZEL_BUILD)
+      while (rel_idx < static_cast<int64_t>(rels.size()) &&
+             static_cast<int64_t>(rels[rel_idx].r_offset) < end_offset)
+#else
       while (rel_idx < rels.size() && rels[rel_idx].r_offset < end_offset)
+#endif
         rel_idx++;
+#if defined(YOLOD_BAZEL_BUILD)
+      assert(rel_idx == static_cast<int64_t>(rels.size()) ||
+             begin_offset <= static_cast<int64_t>(rels[rel_begin].r_offset));
+#else
       assert(rel_idx == rels.size() || begin_offset <= rels[rel_begin].r_offset);
+#endif
 
       if (id == 0) {
         // This is CIE.
@@ -584,13 +619,21 @@ void ObjectFile<E>::parse_ehframe(Context<E> &ctx) {
 
     // Associate CIEs to FDEs.
     auto find_cie = [&](i64 offset) {
+#if defined(YOLOD_BAZEL_BUILD)
+      for (i64 i = cies_begin; i < static_cast<int64_t>(cies.size()); i++)
+#else
       for (i64 i = cies_begin; i < cies.size(); i++)
+#endif
         if (cies[i].input_offset == offset)
           return i;
       Fatal(ctx) << *isec << ": bad FDE pointer";
     };
 
+#if defined(YOLOD_BAZEL_BUILD)
+    for (i64 i = fdes_begin; i < static_cast<int64_t>(fdes.size()); i++) {
+#else
     for (i64 i = fdes_begin; i < fdes.size(); i++) {
+#endif
       i64 cie_offset = *(I32<E> *)(contents.data() + fdes[i].input_offset + 4);
       fdes[i].cie_idx = find_cie(fdes[i].input_offset + 4 - cie_offset);
     }
@@ -609,13 +652,21 @@ void ObjectFile<E>::parse_ehframe(Context<E> &ctx) {
   });
 
   // Associate FDEs to input sections.
+#if defined(YOLOD_BAZEL_BUILD)
+  for (i64 i = 0; i < static_cast<int64_t>(fdes.size());) {
+#else
   for (i64 i = 0; i < fdes.size();) {
+#endif
     InputSection<E> *isec = get_isec(fdes[i]);
     assert(isec->fde_begin == -1);
 
     if (isec->is_alive) {
       isec->fde_begin = i++;
+#if defined(YOLOD_BAZEL_BUILD)
+      while (i < static_cast<int64_t>(fdes.size()) && isec == get_isec(fdes[i]))
+#else
       while (i < fdes.size() && isec == get_isec(fdes[i]))
+#endif
         i++;
       isec->fde_end = i;
     } else {
@@ -667,7 +718,11 @@ void ObjectFile<E>::initialize_symbols(Context<E> &ctx) {
     this->symbols[i] = &this->local_syms[i];
 
   // Initialize global symbols
+#if defined(YOLOD_BAZEL_BUILD)
+  for (i64 i = this->first_global; i < static_cast<int64_t>(this->elf_syms.size()); i++) {
+#else
   for (i64 i = this->first_global; i < this->elf_syms.size(); i++) {
+#endif
     const ElfSym<E> &esym = this->elf_syms[i];
 
     if (esym.is_common())
@@ -678,7 +733,11 @@ void ObjectFile<E>::initialize_symbols(Context<E> &ctx) {
     std::string_view name = key;
 
     // Parse symbol version after atsign
+#if defined(YOLOD_BAZEL_BUILD)
+    if (i64 pos = name.find('@'); pos != static_cast<int64_t>(name.npos)) {
+#else
     if (i64 pos = name.find('@'); pos != name.npos) {
+#endif
       std::string_view ver = name.substr(pos);
       name = name.substr(0, pos);
 
@@ -728,7 +787,11 @@ void ObjectFile<E>::sort_relocations(Context<E> &ctx) {
 template <typename E>
 void ObjectFile<E>::convert_mergeable_sections(Context<E> &ctx) {
   // Convert InputSections to MergeableSections
+#if defined(YOLOD_BAZEL_BUILD)
+  for (i64 i = 0; i < static_cast<int64_t>(this->sections.size()); i++) {
+#else
   for (i64 i = 0; i < this->sections.size(); i++) {
+#endif
     InputSection<E> *isec = this->sections[i].get();
     if (!isec || isec->sh_size == 0 || isec->relsec_idx != -1)
       continue;
@@ -796,7 +859,11 @@ void ObjectFile<E>::convert_mergeable_sections(Context<E> &ctx) {
 template <typename E>
 void ObjectFile<E>::reattach_section_pieces(Context<E> &ctx) {
   // Attach section pieces to symbols.
+#if defined(YOLOD_BAZEL_BUILD)
+  for (i64 i = 1; i < static_cast<int64_t>(this->elf_syms.size()); i++) {
+#else
   for (i64 i = 1; i < this->elf_syms.size(); i++) {
+#endif
     Symbol<E> &sym = *this->symbols[i];
     const ElfSym<E> &esym = this->elf_syms[i];
 
@@ -870,7 +937,11 @@ void ObjectFile<E>::reattach_section_pieces(Context<E> &ctx) {
     }
   }
 
+#if defined(YOLOD_BAZEL_BUILD)
+  assert(idx == static_cast<int64_t>(this->frag_syms.size()));
+#else
   assert(idx == this->frag_syms.size());
+#endif
 
   for (Symbol<E> &sym : this->frag_syms)
     this->symbols.push_back(&sym);
@@ -983,7 +1054,11 @@ static void print_trace_symbol(Context<E> &ctx, InputFile<E> &file,
 
 template <typename E>
 void ObjectFile<E>::resolve_symbols(Context<E> &ctx) {
+#if defined(YOLOD_BAZEL_BUILD)
+  for (i64 i = this->first_global; i < static_cast<int64_t>(this->elf_syms.size()); i++) {
+#else
   for (i64 i = this->first_global; i < this->elf_syms.size(); i++) {
+#endif
     Symbol<E> &sym = *this->symbols[i];
     const ElfSym<E> &esym = this->elf_syms[i];
 
@@ -1017,7 +1092,11 @@ ObjectFile<E>::mark_live_objects(Context<E> &ctx,
                                  std::function<void(InputFile<E> *)> feeder) {
   assert(this->is_reachable);
 
+#if defined(YOLOD_BAZEL_BUILD)
+  for (i64 i = this->first_global; i < static_cast<int64_t>(this->elf_syms.size()); i++) {
+#else
   for (i64 i = this->first_global; i < this->elf_syms.size(); i++) {
+#endif
     const ElfSym<E> &esym = this->elf_syms[i];
     Symbol<E> &sym = *this->symbols[i];
 
@@ -1071,7 +1150,7 @@ void ObjectFile<E>::scan_relocations(Context<E> &ctx) {
   }
 }
 
-// Common symbols are used by C's tantative definitions. Tentative
+// Common symbols are used by C's tentative definitions. Tentative
 // definition is an obscure C feature which allows users to omit `extern`
 // from global variable declarations in a header file. For example, if you
 // have a tentative definition `int foo;` in a header which is included
@@ -1094,7 +1173,11 @@ void ObjectFile<E>::convert_common_symbols(Context<E> &ctx) {
   if (!has_common_symbol)
     return;
 
+#if defined(YOLOD_BAZEL_BUILD)
+  for (i64 i = this->first_global; i < static_cast<int64_t>(this->elf_syms.size()); i++) {
+#else
   for (i64 i = this->first_global; i < this->elf_syms.size(); i++) {
+#endif
     if (!this->elf_syms[i].is_common())
       continue;
 
@@ -1177,7 +1260,11 @@ void ObjectFile<E>::compute_symtab_size(Context<E> &ctx) {
   }
 
   // Compute the size of global symbols.
+#if defined(YOLOD_BAZEL_BUILD)
+  for (i64 i = this->first_global; i < static_cast<int64_t>(this->elf_syms.size()); i++) {
+#else
   for (i64 i = this->first_global; i < this->elf_syms.size(); i++) {
+#endif
     Symbol<E> &sym = *this->symbols[i];
 
     if (sym.file == this && is_alive(sym) &&
@@ -1217,7 +1304,11 @@ void ObjectFile<E>::populate_symtab(Context<E> &ctx) {
     if (Symbol<E> &sym = *this->symbols[i]; sym.write_to_symtab)
       write_sym(sym, local_idx++);
 
+#if defined(YOLOD_BAZEL_BUILD)
+  for (i64 i = this->first_global; i < static_cast<int64_t>(this->elf_syms.size()); i++) {
+#else
   for (i64 i = this->first_global; i < this->elf_syms.size(); i++) {
+#endif
     Symbol<E> &sym = *this->symbols[i];
     if (sym.file == this && sym.write_to_symtab)
       write_sym(sym, sym.is_local(ctx) ? local_idx++ : global_idx++);
@@ -1269,7 +1360,11 @@ void SharedFile<E>::parse(Context<E> &ctx) {
   if (ElfShdr<E> *sec = this->find_section(SHT_GNU_VERSYM))
     vers = this->template get_data<U16<E>>(ctx, *sec);
 
+#if defined(YOLOD_BAZEL_BUILD)
+  for (i64 i = symtab_sec->sh_info; i < static_cast<int64_t>(esyms.size()); i++) {
+#else
   for (i64 i = symtab_sec->sh_info; i < esyms.size(); i++) {
+#endif
     u16 ver;
     if (vers.empty() || esyms[i].is_undef())
       ver = VER_NDX_GLOBAL;
@@ -1405,8 +1500,12 @@ std::vector<std::string_view> SharedFile<E>::read_verdef(Context<E> &ctx) {
 }
 
 template <typename E>
-void SharedFile<E>::resolve_symbols(Context<E> &ctx) {
+void SharedFile<E>::resolve_symbols(Context<E> & /* ctx */) {
+#if defined(YOLOD_BAZEL_BUILD)
+  for (i64 i = 0; i < static_cast<int64_t>(this->symbols.size()); i++) {
+#else
   for (i64 i = 0; i < this->symbols.size(); i++) {
+#endif
     Symbol<E> &sym = *this->symbols[i];
     const ElfSym<E> &esym = this->elf_syms[i];
 
@@ -1446,7 +1545,11 @@ template <typename E>
 void
 SharedFile<E>::mark_live_objects(Context<E> &ctx,
                                  std::function<void(InputFile<E> *)> feeder) {
+#if defined(YOLOD_BAZEL_BUILD)
+  for (i64 i = 0; i < static_cast<int64_t>(this->elf_syms.size()); i++) {
+#else
   for (i64 i = 0; i < this->elf_syms.size(); i++) {
+#endif
     const ElfSym<E> &esym = this->elf_syms[i];
     Symbol<E> &sym = *this->symbols[i];
 
@@ -1527,7 +1630,11 @@ void SharedFile<E>::compute_symtab_size(Context<E> &ctx) {
   this->output_sym_indices.resize(this->elf_syms.size(), -1);
 
   // Compute the size of global symbols.
+#if defined(YOLOD_BAZEL_BUILD)
+  for (i64 i = this->first_global; i < static_cast<int64_t>(this->symbols.size()); i++) {
+#else
   for (i64 i = this->first_global; i < this->symbols.size(); i++) {
+#endif
     Symbol<E> &sym = *this->symbols[i];
 
     if (sym.file == this && (sym.is_imported || sym.is_exported) &&

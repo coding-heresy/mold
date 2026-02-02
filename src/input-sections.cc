@@ -21,7 +21,11 @@ bool cie_equals(const CieRecord<E> &a, const CieRecord<E> &b) {
   if (x.size() != y.size())
     return false;
 
+#if defined(YOLOD_BAZEL_BUILD)
+  for (i64 i = 0; i < static_cast<int64_t>(x.size()); i++)
+#else
   for (i64 i = 0; i < x.size(); i++)
+#endif
     if (x[i].r_offset - a.input_offset != y[i].r_offset - b.input_offset ||
         x[i].r_type != y[i].r_type ||
         a.file.symbols[x[i].r_sym] != b.file.symbols[y[i].r_sym] ||
@@ -33,7 +37,11 @@ bool cie_equals(const CieRecord<E> &a, const CieRecord<E> &b) {
 template <typename E>
 InputSection<E>::InputSection(Context<E> &ctx, ObjectFile<E> &file, i64 shndx)
   : file(file), shndx(shndx) {
+#if defined(YOLOD_BAZEL_BUILD)
+  if (shndx < static_cast<int64_t>(file.elf_sections.size()))
+#else
   if (shndx < file.elf_sections.size())
+#endif
     contents = {(char *)file.mf->data + shdr().sh_offset, (size_t)shdr().sh_size};
 
   if (shdr().sh_flags & SHF_COMPRESSED) {
@@ -92,8 +100,13 @@ void InputSection<E>::copy_contents_to(Context<E> &ctx, u8 *buf, i64 sz) {
     s.avail_out = sz;
 
     int r;
+#if defined(YOLOD_BAZEL_BUILD)
+    while (static_cast<int64_t>(s.total_out) < sz && (r = inflate(&s, Z_NO_FLUSH)) == Z_OK);
+    if (static_cast<int64_t>(s.total_out) < sz && r != Z_STREAM_END)
+#else
     while (s.total_out < sz && (r = inflate(&s, Z_NO_FLUSH)) == Z_OK);
     if (s.total_out < sz && r != Z_STREAM_END)
+#endif
       Fatal(ctx) << *this << ": uncompress failed: " << s.msg;
     inflateEnd(&s);
     msan_unpoison(buf, sz);
@@ -285,7 +298,12 @@ InputSection<E>::get_func_name(Context<E> &ctx, i64 offset) const {
     if (sym->file == &file)
       if (const ElfSym<E> &esym = sym->esym();
           esym.st_shndx == shndx && esym.st_type == STT_FUNC &&
+#if defined(YOLOD_BAZEL_BUILD)
+          static_cast<int64_t>(esym.st_value) <= offset &&
+          offset < static_cast<int64_t>(esym.st_value + esym.st_size))
+#else
           esym.st_value <= offset && offset < esym.st_value + esym.st_size)
+#endif
         return ctx.arg.demangle ? demangle(*sym) : sym->name();
   return "";
 }
@@ -364,7 +382,11 @@ static size_t find_null(std::string_view data, i64 pos, i64 entsize) {
   if (entsize == 1)
     return data.find('\0', pos);
 
+#if defined(YOLOD_BAZEL_BUILD)
+  for (; pos <= static_cast<int64_t>(data.size()) - entsize; pos += entsize)
+#else
   for (; pos <= data.size() - entsize; pos += entsize)
+#endif
     if (data.substr(pos, entsize).find_first_not_of('\0') == data.npos)
       return pos;
 
@@ -398,7 +420,11 @@ void MergeableSection<E>::split_contents(Context<E> &ctx) {
 
   // Split sections
   if (parent.shdr.sh_flags & SHF_STRINGS) {
+#if defined(YOLOD_BAZEL_BUILD)
+    for (i64 pos = 0; pos < static_cast<int64_t>(data.size());) {
+#else
     for (i64 pos = 0; pos < data.size();) {
+#endif
       frag_offsets.push_back(pos);
       size_t end = find_null(data, pos, entsize);
       if (end == data.npos)
@@ -411,7 +437,11 @@ void MergeableSection<E>::split_contents(Context<E> &ctx) {
                  << ": section size is not multiple of sh_entsize";
     frag_offsets.reserve(data.size() / entsize);
 
+#if defined(YOLOD_BAZEL_BUILD)
+    for (i64 pos = 0; pos < static_cast<int64_t>(data.size()); pos += entsize)
+#else
     for (i64 pos = 0; pos < data.size(); pos += entsize)
+#endif
       frag_offsets.push_back(pos);
   }
 
@@ -419,7 +449,11 @@ void MergeableSection<E>::split_contents(Context<E> &ctx) {
   HyperLogLog estimator;
   hashes.reserve(frag_offsets.size());
 
+#if defined(YOLOD_BAZEL_BUILD)
+  for (i64 i = 0; i < static_cast<int64_t>(frag_offsets.size()); i++) {
+#else
   for (i64 i = 0; i < frag_offsets.size(); i++) {
+#endif
     u64 hash = hash_string(get_contents(i));
     hashes.push_back(hash);
     estimator.insert(hash);
@@ -434,7 +468,11 @@ void MergeableSection<E>::split_contents(Context<E> &ctx) {
 template <typename E>
 void MergeableSection<E>::resolve_contents(Context<E> &ctx) {
   fragments.reserve(frag_offsets.size());
+#if defined(YOLOD_BAZEL_BUILD)
+  for (i64 i = 0; i < static_cast<int64_t>(frag_offsets.size()); i++)
+#else
   for (i64 i = 0; i < frag_offsets.size(); i++)
+#endif
     fragments.push_back(parent.insert(ctx, get_contents(i), hashes[i], p2align));
 
   // Reclaim memory as we'll never use this vector again

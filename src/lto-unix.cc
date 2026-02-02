@@ -162,7 +162,11 @@ static PluginStatus register_cleanup_hook(CleanupHandler fn) {
 }
 
 static PluginStatus
+#if defined(YOLOD_BAZEL_BUILD)
+add_symbols(void * /* handle */, int nsyms, const PluginSymbol *psyms) {
+#else
 add_symbols(void *handle, int nsyms, const PluginSymbol *psyms) {
+#endif
   LOG << "add_symbols: " << nsyms << "\n";
   assert(phase == 1);
   plugin_symbols = {psyms, psyms + nsyms};
@@ -191,7 +195,11 @@ static PluginStatus add_input_file(const char *path) {
 }
 
 static PluginStatus
+#if defined(YOLOD_BAZEL_BUILD)
+get_input_file(const void * /* handle */, struct PluginInputFile * /* file */) {
+#else
 get_input_file(const void *handle, struct PluginInputFile *file) {
+#endif
   LOG << "get_input_file\n";
   return LDPS_OK;
 }
@@ -205,12 +213,20 @@ static PluginStatus release_input_file(const void *handle) {
   return LDPS_OK;
 }
 
+#if defined(YOLOD_BAZEL_BUILD)
+static PluginStatus add_input_library(const char * /* path */) {
+#else
 static PluginStatus add_input_library(const char *path) {
+#endif
   LOG << "add_input_library\n";
   return LDPS_OK;
 }
 
+#if defined(YOLOD_BAZEL_BUILD)
+static PluginStatus set_extra_library_path(const char * /* path */) {
+#else
 static PluginStatus set_extra_library_path(const char *path) {
+#endif
   LOG << "set_extra_library_path\n";
   return LDPS_OK;
 }
@@ -225,35 +241,59 @@ static PluginStatus get_view(const void *handle, const void **view) {
 }
 
 static PluginStatus
+#if defined(YOLOD_BAZEL_BUILD)
+get_input_section_count(const void * /* handle */, int * /* count */) {
+#else
 get_input_section_count(const void *handle, int *count) {
+#endif
   LOG << "get_input_section_count\n";
   return LDPS_OK;
 }
 
 static PluginStatus
+#if defined(YOLOD_BAZEL_BUILD)
+get_input_section_type(const PluginSection /* section */, int * /* type */) {
+#else
 get_input_section_type(const PluginSection section, int *type) {
+#endif
   LOG << "get_input_section_type\n";
   return LDPS_OK;
 }
 
 static PluginStatus
+#if defined(YOLOD_BAZEL_BUILD)
+get_input_section_name(const PluginSection /* section */,
+                       char ** /* section_name */) {
+#else
 get_input_section_name(const PluginSection section,
                        char **section_name) {
+#endif
   LOG << "get_input_section_name\n";
   return LDPS_OK;
 }
 
 static PluginStatus
+#if defined(YOLOD_BAZEL_BUILD)
+get_input_section_contents(const PluginSection /* section */,
+                           const char ** /* section_contents */,
+                           size_t * /* len */) {
+#else
 get_input_section_contents(const PluginSection section,
                            const char **section_contents,
                            size_t *len) {
+#endif
   LOG << "get_input_section_contents\n";
   return LDPS_OK;
 }
 
 static PluginStatus
+#if defined(YOLOD_BAZEL_BUILD)
+update_section_order(const PluginSection * /* section_list */,
+                     int /* num_sections */) {
+#else
 update_section_order(const PluginSection *section_list,
                      int num_sections) {
+#endif
   LOG << "update_section_order\n";
   return LDPS_OK;
 }
@@ -264,7 +304,11 @@ static PluginStatus allow_section_ordering() {
 }
 
 static PluginStatus
+#if defined(YOLOD_BAZEL_BUILD)
+get_symbols_v1(const void * /* handle */, int /* nsyms */, PluginSymbol * /* psyms */) {
+#else
 get_symbols_v1(const void *handle, int nsyms, PluginSymbol *psyms) {
+#endif
   unreachable();
 }
 
@@ -379,45 +423,75 @@ static PluginStatus allow_unique_segment_for_sections() {
 }
 
 static PluginStatus
+#if defined(YOLOD_BAZEL_BUILD)
+unique_segment_for_sections(const char * /* segment_name */,
+                            uint64_t /* flags */,
+                            uint64_t /* align */,
+                            const PluginSection * /* section_list */,
+                            int /* num_sections */) {
+#else
 unique_segment_for_sections(const char *segment_name,
                             uint64_t flags,
                             uint64_t align,
                             const PluginSection *section_list,
                             int num_sections) {
+#endif
   LOG << "unique_segment_for_sections\n";
   return LDPS_OK;
 }
 
 static PluginStatus
+#if defined(YOLOD_BAZEL_BUILD)
+get_input_section_alignment(const PluginSection /* section */,
+                            int * /* addralign */) {
+#else
 get_input_section_alignment(const PluginSection section,
                             int *addralign) {
+#endif
   LOG << "get_input_section_alignment\n";
   return LDPS_OK;
 }
 
 static PluginStatus
+#if defined(YOLOD_BAZEL_BUILD)
+get_input_section_size(const PluginSection /* section */, uint64_t * /* size */) {
+#else
 get_input_section_size(const PluginSection section, uint64_t *size) {
+#endif
   LOG << "get_input_section_size\n";
   return LDPS_OK;
 }
 
 template <typename E>
 static PluginStatus
+#if defined(YOLOD_BAZEL_BUILD)
+register_new_input_hook(NewInputHandler /* fn */) {
+#else
 register_new_input_hook(NewInputHandler fn) {
+#endif
   LOG << "register_new_input_hook\n";
   return LDPS_OK;
 }
 
 static PluginStatus
+#if defined(YOLOD_BAZEL_BUILD)
+get_wrap_symbols(uint64_t * /* num_symbols */, const char *** /* wrap_symbols */) {
+#else
 get_wrap_symbols(uint64_t *num_symbols, const char ***wrap_symbols) {
+#endif
   LOG << "get_wrap_symbols\n";
   return LDPS_OK;
 }
 
 template <typename E>
 static PluginLinkerAPIVersion
+#if defined(YOLOD_BAZEL_BUILD)
+get_api_version(const char * /* plugin_identifier */,
+                unsigned /* plugin_version */,
+#else
 get_api_version(const char *plugin_identifier,
                 unsigned plugin_version,
+#endif
                 int minimal_api_supported,
                 int maximal_api_supported,
                 const char **linker_identifier,
@@ -650,7 +724,11 @@ ObjectFile<E> *read_lto_object(Context<E> &ctx, MappedFile *mf) {
   obj->lto_comdat_groups.resize(plugin_symbols.size() + 1);
   i64 strtab_offset = 1;
 
+#if defined(YOLOD_BAZEL_BUILD)
+  for (i64 i = 0; i < static_cast<int64_t>(plugin_symbols.size()); i++) {
+#else
   for (i64 i = 0; i < plugin_symbols.size(); i++) {
+#endif
     PluginSymbol &psym = plugin_symbols[i];
     obj->lto_elf_syms[i + 1] = to_elf_sym<E>(psym);
     obj->lto_elf_syms[i + 1].st_name = strtab_offset;

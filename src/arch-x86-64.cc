@@ -435,7 +435,11 @@ template <>
 void InputSection<E>::apply_reloc_alloc(Context<E> &ctx, u8 *base) {
   std::span<const ElfRel<E>> rels = get_rels(ctx);
 
+#if defined(YOLOD_BAZEL_BUILD)
+  for (i64 i = 0; i < static_cast<int64_t>(rels.size()); i++) {
+#else
   for (i64 i = 0; i < rels.size(); i++) {
+#endif
     const ElfRel<E> &rel = rels[i];
     if (rel.r_type == R_NONE)
       continue;
@@ -659,7 +663,11 @@ template <>
 void InputSection<E>::apply_reloc_nonalloc(Context<E> &ctx, u8 *base) {
   std::span<const ElfRel<E>> rels = get_rels(ctx);
 
+#if defined(YOLOD_BAZEL_BUILD)
+  for (i64 i = 0; i < static_cast<int64_t>(rels.size()); i++) {
+#else
   for (i64 i = 0; i < rels.size(); i++) {
+#endif
     const ElfRel<E> &rel = rels[i];
     if (rel.r_type == R_NONE || record_undef_error(ctx, rel))
       continue;
@@ -755,7 +763,11 @@ void InputSection<E>::scan_relocations(Context<E> &ctx) {
   std::span<const ElfRel<E>> rels = get_rels(ctx);
 
   // Scan relocations
+#if defined(YOLOD_BAZEL_BUILD)
+  for (i64 i = 0; i < static_cast<int64_t>(rels.size()); i++) {
+#else
   for (i64 i = 0; i < rels.size(); i++) {
+#endif
     const ElfRel<E> &rel = rels[i];
     if (rel.r_type == R_NONE || record_undef_error(ctx, rel))
       continue;
@@ -767,7 +779,11 @@ void InputSection<E>::scan_relocations(Context<E> &ctx) {
       sym.flags |= NEEDS_GOT | NEEDS_PLT;
 
     if (rel.r_type == R_X86_64_TLSGD || rel.r_type == R_X86_64_TLSLD) {
+#if defined(YOLOD_BAZEL_BUILD)
+      if (i + 1 == static_cast<int64_t>(rels.size()))
+#else
       if (i + 1 == rels.size())
+#endif
         Fatal(ctx) << *this << ": " << rel
                    << " must be followed by PLT or GOTPCREL";
 
@@ -909,7 +925,11 @@ void rewrite_endbr(Context<E> &ctx) {
     // loop.
     if (isec && isec->output_section &&
         (isec->shdr().sh_flags & SHF_EXECINSTR) &&
+#if defined(YOLOD_BAZEL_BUILD)
+        0 <= offset && offset <= static_cast<int64_t>(isec->contents.size()) - 4 &&
+#else
         0 <= offset && offset <= isec->contents.size() - 4 &&
+#endif
         memcmp(isec->contents.data() + offset, endbr64, 4) == 0)
       memcpy(ctx.buf + isec->output_section->shdr.sh_offset + isec->offset + offset,
              endbr64, 4);

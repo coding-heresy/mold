@@ -9,3 +9,5 @@ gentoo
 /build*
 /mold
 /dist
+bazel-*
+MODULE.bazel.lock

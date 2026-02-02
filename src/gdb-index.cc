@@ -452,7 +452,11 @@ read_address_ranges(Context<E> &ctx, const Compunit &cu) {
     if (ranges.form == DW_FORM_sec_offset) {
       read_rnglist_range<E>(vec, buf + ranges.value, addrx, low_pc.value);
     } else {
+#if defined(YOLOD_BAZEL_BUILD)
+      if (static_cast<int64_t>(rnglists_base) == -1)
+#else
       if (rnglists_base == -1)
+#endif
         Fatal(ctx) << "--gdb-index: missing DW_AT_rnglists_base";
 
       u8 *base = buf + rnglists_base;
@@ -513,7 +517,11 @@ static i64 read_pubnames_cu(Context<E> &ctx, const PubnamesHdr &hdr,
   using Offset = decltype(hdr.size);
 
   auto get_cu = [&](i64 offset) {
+#if defined(YOLOD_BAZEL_BUILD)
+    for (i64 i = 0; i < static_cast<int64_t>(cus.size()); i++)
+#else
     for (i64 i = 0; i < cus.size(); i++)
+#endif
       if (cus[i].offset == offset)
         return &cus[i];
     Fatal(ctx) << file << ": corrupted debug_info_offset";
@@ -732,7 +740,11 @@ void write_gdb_index(Context<E> &ctx) {
   }
 
   // Write address areas
+#if defined(YOLOD_BAZEL_BUILD)
+  for (i64 i = 0; i < static_cast<int64_t>(cus.size()); i++) {
+#else
   for (i64 i = 0; i < cus.size(); i++) {
+#endif
     for (std::pair<u64, u64> range : cus[i].ranges) {
       *(ul64 *)p = range.first;
       *(ul64 *)(p + 8) = range.second;
@@ -758,11 +770,19 @@ void write_gdb_index(Context<E> &ctx) {
   }
 
   // Write types
+#if defined(YOLOD_BAZEL_BUILD)
+  for (i64 i = 0; i < static_cast<int64_t>(cus.size()); i++) {
+#else
   for (i64 i = 0; i < cus.size(); i++) {
+#endif
     Compunit &cu = cus[i];
     u8 *base = buf + hdr.const_pool_offset;
 
+#if defined(YOLOD_BAZEL_BUILD)
+    for (i64 j = 0; j < static_cast<int64_t>(cu.nametypes.size()); j++) {
+#else
     for (i64 j = 0; j < cu.nametypes.size(); j++) {
+#endif
       ul32 *p = (ul32 *)(base + cu.entries[j]->type_offset);
       i64 idx = ++p[0];
       p[idx] = (cu.nametypes[j].type << 24) | i;

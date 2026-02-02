@@ -214,13 +214,21 @@ static std::vector<ElfPhdr<E>> create_phdr(Context<E> &ctx) {
     define(PT_INTERP, PF_R, ctx.interp);
 
   // Create a PT_NOTE for SHF_NOTE sections.
+#if defined(YOLOD_BAZEL_BUILD)
+  for (i64 i = 0; i < static_cast<int64_t>(chunks.size());) {
+#else
   for (i64 i = 0; i < chunks.size();) {
+#endif
     Chunk<E> *first = chunks[i++];
     if (is_note(first)) {
       i64 flags = to_phdr_flags(ctx, first);
       define(PT_NOTE, flags, first);
 
+#if defined(YOLOD_BAZEL_BUILD)
+      while (i < static_cast<int64_t>(chunks.size()) &&
+#else
       while (i < chunks.size() &&
+#endif
              is_note(ctx.chunks[i]) &&
              to_phdr_flags(ctx, ctx.chunks[i]) == flags)
         append(ctx.chunks[i++]);
@@ -228,7 +236,11 @@ static std::vector<ElfPhdr<E>> create_phdr(Context<E> &ctx) {
   }
 
   // Create PT_LOAD segments.
+#if defined(YOLOD_BAZEL_BUILD)
+  for (i64 i = 0; i < static_cast<int64_t>(chunks.size());) {
+#else
   for (i64 i = 0; i < chunks.size();) {
+#endif
     Chunk<E> *first = chunks[i++];
     i64 flags = to_phdr_flags(ctx, first);
     define(PT_LOAD, flags, first);
@@ -237,25 +249,41 @@ static std::vector<ElfPhdr<E>> create_phdr(Context<E> &ctx) {
     // Add contiguous ALLOC sections as long as they have the same
     // section flags and there's no on-disk gap in between.
     if (!is_bss(first))
+#if defined(YOLOD_BAZEL_BUILD)
+      while (i < static_cast<int64_t>(chunks.size()) &&
+#else
       while (i < chunks.size() &&
+#endif
              !is_bss(chunks[i]) &&
              to_phdr_flags(ctx, chunks[i]) == flags &&
              chunks[i]->shdr.sh_offset - first->shdr.sh_offset ==
              chunks[i]->shdr.sh_addr - first->shdr.sh_addr)
         append(chunks[i++]);
 
+#if defined(YOLOD_BAZEL_BUILD)
+    while (i < static_cast<int64_t>(chunks.size()) &&
+#else
     while (i < chunks.size() &&
+#endif
            is_bss(chunks[i]) &&
            to_phdr_flags(ctx, chunks[i]) == flags)
       append(chunks[i++]);
   }
 
   // Create a PT_TLS.
+#if defined(YOLOD_BAZEL_BUILD)
+  for (i64 i = 0; i < static_cast<int64_t>(ctx.chunks.size());) {
+#else
   for (i64 i = 0; i < ctx.chunks.size();) {
+#endif
     Chunk<E> *first = ctx.chunks[i++];
     if (first->shdr.sh_flags & SHF_TLS) {
       define(PT_TLS, PF_R, first);
+#if defined(YOLOD_BAZEL_BUILD)
+      while (i < static_cast<int64_t>(ctx.chunks.size()) &&
+#else
       while (i < ctx.chunks.size() &&
+#endif
              (ctx.chunks[i]->shdr.sh_flags & SHF_TLS))
         append(ctx.chunks[i++]);
     }
@@ -286,11 +314,19 @@ static std::vector<ElfPhdr<E>> create_phdr(Context<E> &ctx) {
 
   // Create a PT_GNU_RELRO.
   if (ctx.arg.z_relro) {
+#if defined(YOLOD_BAZEL_BUILD)
+    for (i64 i = 0; i < static_cast<int64_t>(chunks.size());) {
+#else
     for (i64 i = 0; i < chunks.size();) {
+#endif
       Chunk<E> *first = chunks[i++];
       if (first->is_relro) {
         define(PT_GNU_RELRO, PF_R, first);
+#if defined(YOLOD_BAZEL_BUILD)
+        while (i < static_cast<int64_t>(chunks.size()) && chunks[i]->is_relro)
+#else
         while (i < chunks.size() && chunks[i]->is_relro)
+#endif
           append(chunks[i++]);
         vec.back().p_align = 1;
       }
@@ -333,7 +369,11 @@ static std::vector<ElfPhdr<E>> create_phdr(Context<E> &ctx) {
   // two segments is two page size or larger, we give up and pack segments
   // tightly so that we don't waste too much ROM area.
   if (ctx.arg.physical_image_base) {
+#if defined(YOLOD_BAZEL_BUILD)
+    for (i64 i = 0; i < static_cast<int64_t>(vec.size()); i++) {
+#else
     for (i64 i = 0; i < vec.size(); i++) {
+#endif
       if (vec[i].p_type != PT_LOAD)
         continue;
 
@@ -343,7 +383,11 @@ static std::vector<ElfPhdr<E>> create_phdr(Context<E> &ctx) {
       vec[i].p_paddr = addr;
       addr += vec[i].p_memsz;
 
+#if defined(YOLOD_BAZEL_BUILD)
+      for (i++; i < static_cast<int64_t>(vec.size()) && vec[i].p_type == PT_LOAD; i++) {
+#else
       for (i++; i < vec.size() && vec[i].p_type == PT_LOAD; i++) {
+#endif
         ElfPhdr<E> &p = vec[i];
         if (in_sync && addr <= p.p_vaddr && p.p_vaddr < addr + ctx.page_size * 2) {
           p.p_paddr = p.p_vaddr;
@@ -958,7 +1002,11 @@ void OutputSection<E>::write_to(Context<E> &ctx, u8 *buf) {
     // disassemble garbage as instructions.
     u64 this_end = isec.offset + isec.sh_size;
     u64 next_start;
+#if defined(YOLOD_BAZEL_BUILD)
+    if (i + 1 < static_cast<int64_t>(members.size()))
+#else
     if (i + 1 < members.size())
+#endif
       next_start = members[i + 1]->offset;
     else
       next_start = this->shdr.sh_size;
@@ -967,7 +1015,11 @@ void OutputSection<E>::write_to(Context<E> &ctx, u8 *buf) {
     i64 size = next_start - this_end;
 
     auto fill = [&]<size_t N>(const u8 (&filler)[N]) {
+#if defined(YOLOD_BAZEL_BUILD)
+      for (i64 i = 0; i + static_cast<int64_t>(N) <= size; i += N)
+#else
       for (i64 i = 0; i + N <= size; i += N)
+#endif
         memcpy(loc + i, filler, N);
     };
 
@@ -1017,14 +1069,23 @@ static std::vector<u64> encode_relr(std::span<u64> pos) {
   i64 num_bits = E::is_64 ? 63 : 31;
   i64 max_delta = sizeof(Word<E>) * num_bits;
 
+#if defined(YOLOD_BAZEL_BUILD)
+  for (i64 i = 0; i < static_cast<int64_t>(pos.size());) {
+#else
   for (i64 i = 0; i < pos.size();) {
+#endif
     vec.push_back(pos[i]);
     u64 base = pos[i] + sizeof(Word<E>);
     i++;
 
     for (;;) {
       u64 bits = 0;
+#if defined(YOLOD_BAZEL_BUILD)
+      for (; i < static_cast<int64_t>(pos.size()) &&
+           static_cast<int64_t>(pos[i]) - static_cast<int64_t>(base) < max_delta; i++)
+#else
       for (; i < pos.size() && pos[i] - base < max_delta; i++)
+#endif
         bits |= (u64)1 << ((pos[i] - base) / sizeof(Word<E>));
 
       if (!bits)
@@ -1124,7 +1185,11 @@ void OutputSection<E>::scan_abs_relocations(Context<E> &ctx) {
 }
 
 template <typename E>
+#if defined(YOLOD_BAZEL_BUILD)
+i64 OutputSection<E>::get_reldyn_size(Context<E> & /* ctx */) const {
+#else
 i64 OutputSection<E>::get_reldyn_size(Context<E> &ctx) const {
+#endif
   i64 n = 0;
   for (const AbsRel<E> &r : abs_rels)
     if (r.kind != ABS_REL_NONE && r.kind != ABS_REL_RELR)
@@ -1133,7 +1198,11 @@ i64 OutputSection<E>::get_reldyn_size(Context<E> &ctx) const {
 }
 
 template <typename E>
+#if defined(YOLOD_BAZEL_BUILD)
+void OutputSection<E>::construct_relr(Context<E> & /* ctx */) {
+#else
 void OutputSection<E>::construct_relr(Context<E> &ctx) {
+#endif
   std::vector<u64> pos;
   for (const AbsRel<E> &r : abs_rels)
     if (r.kind == ABS_REL_RELR)
@@ -1143,7 +1212,11 @@ void OutputSection<E>::construct_relr(Context<E> &ctx) {
 
 // Compute spaces needed for thunk symbols
 template <typename E>
+#if defined(YOLOD_BAZEL_BUILD)
+void OutputSection<E>::compute_symtab_size(Context<E> & /* ctx */) {
+#else
 void OutputSection<E>::compute_symtab_size(Context<E> &ctx) {
+#endif
   if constexpr (needs_thunk<E>) {
     this->strtab_size = 0;
     this->num_local_symtab = 0;
@@ -1254,14 +1327,22 @@ void GotSection<E>::add_tlsdesc_symbol(Context<E> &ctx, Symbol<E> *sym) {
 }
 
 template <typename E>
+#if defined(YOLOD_BAZEL_BUILD)
+void GotSection<E>::add_tlsld(Context<E> & /* ctx */) {
+#else
 void GotSection<E>::add_tlsld(Context<E> &ctx) {
+#endif
   assert(tlsld_idx == -1);
   tlsld_idx = this->shdr.sh_size / sizeof(Word<E>);
   this->shdr.sh_size += sizeof(Word<E>) * 2;
 }
 
 template <typename E>
+#if defined(YOLOD_BAZEL_BUILD)
+u64 GotSection<E>::get_tlsld_addr(Context<E> & /* ctx */) const {
+#else
 u64 GotSection<E>::get_tlsld_addr(Context<E> &ctx) const {
+#endif
   assert(tlsld_idx != -1);
   return this->shdr.sh_addr + tlsld_idx * sizeof(Word<E>);
 }
@@ -1464,7 +1545,11 @@ void GotSection<E>::construct_relr(Context<E> &ctx) {
 }
 
 template <typename E>
+#if defined(YOLOD_BAZEL_BUILD)
+void GotSection<E>::compute_symtab_size(Context<E> & /* ctx */) {
+#else
 void GotSection<E>::compute_symtab_size(Context<E> &ctx) {
+#endif
   this->strtab_size = 0;
   this->num_local_symtab = 0;
 
@@ -1554,7 +1639,11 @@ void GotPltSection<E>::copy_buf(Context<E> &ctx) {
     buf[1] = 0;
     buf[2] = 0;
 
+#if defined(YOLOD_BAZEL_BUILD)
+    for (i64 i = 0; i < static_cast<int64_t>(ctx.plt->symbols.size()); i++)
+#else
     for (i64 i = 0; i < ctx.plt->symbols.size(); i++)
+#endif
       buf[i + 3] = ctx.plt->shdr.sh_addr;
   }
 }
@@ -1568,7 +1657,11 @@ void PltSection<E>::add_symbol(Context<E> &ctx, Symbol<E> *sym) {
 }
 
 template <typename E>
+#if defined(YOLOD_BAZEL_BUILD)
+void PltSection<E>::update_shdr(Context<E> & /* ctx */) {
+#else
 void PltSection<E>::update_shdr(Context<E> &ctx) {
+#endif
   if (symbols.empty())
     this->shdr.sh_size = 0;
   else
@@ -1580,12 +1673,20 @@ void PltSection<E>::copy_buf(Context<E> &ctx) {
   u8 *buf = ctx.buf + ctx.plt->shdr.sh_offset;
   write_plt_header(ctx, buf);
 
+#if defined(YOLOD_BAZEL_BUILD)
+  for (i64 i = 0; i < static_cast<int64_t>(symbols.size()); i++)
+#else
   for (i64 i = 0; i < symbols.size(); i++)
+#endif
     write_plt_entry(ctx, buf + to_plt_offset<E>(i), *symbols[i]);
 }
 
 template <typename E>
+#if defined(YOLOD_BAZEL_BUILD)
+void PltSection<E>::compute_symtab_size(Context<E> & /* ctx */) {
+#else
 void PltSection<E>::compute_symtab_size(Context<E> &ctx) {
+#endif
   this->num_local_symtab = symbols.size();
   this->strtab_size = 0;
 
@@ -1648,12 +1749,20 @@ void PltGotSection<E>::add_symbol(Context<E> &ctx, Symbol<E> *sym) {
 template <typename E>
 void PltGotSection<E>::copy_buf(Context<E> &ctx) {
   u8 *buf = ctx.buf + ctx.pltgot->shdr.sh_offset;
+#if defined(YOLOD_BAZEL_BUILD)
+  for (i64 i = 0; i < static_cast<int64_t>(symbols.size()); i++)
+#else
   for (i64 i = 0; i < symbols.size(); i++)
+#endif
     write_pltgot_entry(ctx, buf + i * E::pltgot_size, *symbols[i]);
 }
 
 template <typename E>
+#if defined(YOLOD_BAZEL_BUILD)
+void PltGotSection<E>::compute_symtab_size(Context<E> & /* ctx */) {
+#else
 void PltGotSection<E>::compute_symtab_size(Context<E> &ctx) {
+#endif
   this->num_local_symtab = symbols.size();
   this->strtab_size = 0;
 
@@ -1881,7 +1990,11 @@ void DynsymSection<E>::copy_buf(Context<E> &ctx) {
 
   memset(buf, 0, sizeof(ElfSym<E>));
 
+#if defined(YOLOD_BAZEL_BUILD)
+  for (i64 i = 1; i < static_cast<int64_t>(symbols.size()); i++) {
+#else
   for (i64 i = 1; i < symbols.size(); i++) {
+#endif
     Symbol<E> &sym = *symbols[i];
 
     std::optional<ElfSym<E>> esym = to_output_esym(ctx, sym, offset, nullptr);
@@ -1968,7 +2081,11 @@ void GnuHashSection<E>::copy_buf(Context<E> &ctx) {
   Word<E> *bloom = (Word<E> *)(base + HEADER_SIZE);
   std::vector<u32> indices(num_exported);
 
+#if defined(YOLOD_BAZEL_BUILD)
+  for (i64 i = 0; i < static_cast<int64_t>(syms.size()); i++) {
+#else
   for (i64 i = 0; i < syms.size(); i++) {
+#endif
     constexpr i64 word_bits = sizeof(Word<E>) * 8;
 
     u32 h = syms[i]->get_djb_hash(ctx);
@@ -1988,11 +2105,19 @@ void GnuHashSection<E>::copy_buf(Context<E> &ctx) {
   // Write a hash table
   U32<E> *table = buckets + num_buckets;
 
+#if defined(YOLOD_BAZEL_BUILD)
+  for (i64 i = 0; i < static_cast<int64_t>(syms.size()); i++) {
+#else
   for (i64 i = 0; i < syms.size(); i++) {
+#endif
     // The last entry in a chain must be terminated with an entry with
     // least-significant bit 1.
     u32 h = syms[i]->get_djb_hash(ctx);
+#if defined(YOLOD_BAZEL_BUILD)
+    if (i == static_cast<int64_t>(syms.size()) - 1 || indices[i] != indices[i + 1])
+#else
     if (i == syms.size() - 1 || indices[i] != indices[i + 1])
+#endif
       table[i] = h | 1;
     else
       table[i] = h & ~1;
@@ -2046,7 +2171,11 @@ MergedSection<E>::get_instance(Context<E> &ctx, std::string_view name,
     return nullptr;
 
   i64 addralign = std::max<i64>(1, shdr.sh_addralign);
+#if defined(YOLOD_BAZEL_BUILD)
+  u64 flags = shdr.sh_flags & ~(u64)SHF_GROUP & ~(u64)SHF_COMPRESSED;
+#else
   i64 flags = shdr.sh_flags & ~(u64)SHF_GROUP & ~(u64)SHF_COMPRESSED;
+#endif
 
   i64 entsize = shdr.sh_entsize;
   if (entsize == 0)
@@ -2060,7 +2189,11 @@ MergedSection<E>::get_instance(Context<E> &ctx, std::string_view name,
     for (std::unique_ptr<MergedSection<E>> &osec : ctx.merged_sections)
       if (name == osec->name && flags == osec->shdr.sh_flags &&
           shdr.sh_type == osec->shdr.sh_type &&
+#if defined(YOLOD_BAZEL_BUILD)
+          entsize == static_cast<int64_t>(osec->shdr.sh_entsize))
+#else
           entsize == osec->shdr.sh_entsize)
+#endif
         return osec.get();
     return nullptr;
   };
@@ -2102,7 +2235,11 @@ template <typename E>
 static std::string get_cmdline_args(Context<E> &ctx) {
   std::stringstream ss;
   ss << ctx.cmdline_args[1];
+#if defined(YOLOD_BAZEL_BUILD)
+  for (i64 i = 2; i < static_cast<int64_t>(ctx.cmdline_args.size()); i++)
+#else
   for (i64 i = 2; i < ctx.cmdline_args.size(); i++)
+#endif
     ss << " " << ctx.cmdline_args[i];
   return ss.str();
 }
@@ -2186,7 +2323,11 @@ void MergedSection<E>::compute_section_size(Context<E> &ctx) {
   i64 shard_size = map.nbuckets / map.NUM_SHARDS;
   shard_offsets.resize(sizes.size() + 1);
 
+#if defined(YOLOD_BAZEL_BUILD)
+  for (i64 i = 1; i < static_cast<int64_t>(sizes.size()) + 1; i++)
+#else
   for (i64 i = 1; i < sizes.size() + 1; i++)
+#endif
     shard_offsets[i] =
       align_to(shard_offsets[i - 1] + sizes[i - 1], this->shdr.sh_addralign);
 
@@ -2211,7 +2352,11 @@ void MergedSection<E>::copy_buf(Context<E> &ctx) {
 }
 
 template <typename E>
+#if defined(YOLOD_BAZEL_BUILD)
+void MergedSection<E>::write_to(Context<E> & /* ctx */, u8 *buf) {
+#else
 void MergedSection<E>::write_to(Context<E> &ctx, u8 *buf) {
+#endif
   i64 shard_size = map.nbuckets / map.NUM_SHARDS;
 
   tbb::parallel_for((i64)0, map.NUM_SHARDS, [&](i64 i) {
@@ -2235,7 +2380,11 @@ void MergedSection<E>::write_to(Context<E> &ctx, u8 *buf) {
 template <typename E>
 void MergedSection<E>::print_stats(Context<E> &ctx) {
   i64 used = 0;
+#if defined(YOLOD_BAZEL_BUILD)
+  for (i64 i = 0; i < static_cast<int64_t>(map.nbuckets); i++)
+#else
   for (i64 i = 0; i < map.nbuckets; i++)
+#endif
     if (map.entries[i].key)
       used++;
 
@@ -2336,7 +2485,11 @@ void EhFrameSection<E>::copy_buf(Context<E> &ctx) {
     }
 
     // Copy FDEs.
+#if defined(YOLOD_BAZEL_BUILD)
+    for (i64 i = 0; i < static_cast<int64_t>(file->fdes.size()); i++) {
+#else
     for (i64 i = 0; i < file->fdes.size(); i++) {
+#endif
       FdeRecord<E> &fde = file->fdes[i];
       std::span<ElfRel<E>> rels = fde.get_rels(*file);
       i64 offset = file->fde_offset + fde.output_offset;
@@ -2350,7 +2503,11 @@ void EhFrameSection<E>::copy_buf(Context<E> &ctx) {
       if (ctx.arg.relocatable)
         continue;
 
+#if defined(YOLOD_BAZEL_BUILD)
+      for (i64 j = 0; j < static_cast<int64_t>(rels.size()); j++) {
+#else
       for (i64 j = 0; j < rels.size(); j++) {
+#endif
         const ElfRel<E> &rel = rels[j];
         assert(rel.r_offset - fde.input_offset < contents.size());
 
@@ -2577,7 +2734,11 @@ void VerneedSection<E>::construct(Context<E> &ctx) {
   // Create a list of versioned symbols and sort by file and version.
   std::vector<Symbol<E> *> syms;
 
+#if defined(YOLOD_BAZEL_BUILD)
+  for (i64 i = 1; i < static_cast<int64_t>(ctx.dynsym->symbols.size()); i++) {
+#else
   for (i64 i = 1; i < ctx.dynsym->symbols.size(); i++) {
+#endif
     Symbol<E> &sym = *ctx.dynsym->symbols[i];
     if (sym.file->is_dso && VER_NDX_LAST_RESERVED < sym.ver_idx)
       syms.push_back(&sym);
@@ -2636,7 +2797,11 @@ void VerneedSection<E>::construct(Context<E> &ctx) {
   };
 
   // Create version entries.
+#if defined(YOLOD_BAZEL_BUILD)
+  for (i64 i = 0; i < static_cast<int64_t>(syms.size()); i++) {
+#else
   for (i64 i = 0; i < syms.size(); i++) {
+#endif
     if (i == 0 || syms[i - 1]->file != syms[i]->file) {
       start_group(*(SharedFile<E> *)syms[i]->file);
       add_entry(syms[i]->get_version());
@@ -2982,7 +3147,11 @@ void RelocSection<E>::copy_buf(Context<E> &ctx) {
     InputSection<E> &isec = *output_section.members[i];
     std::span<const ElfRel<E>> rels = isec.get_rels(ctx);
 
+#if defined(YOLOD_BAZEL_BUILD)
+    for (i64 j = 0; j < static_cast<int64_t>(rels.size()); j++)
+#else
     for (i64 j = 0; j < rels.size(); j++)
+#endif
       write(buf[j], isec, rels[j]);
   });
 }

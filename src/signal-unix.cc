@@ -34,7 +34,11 @@ void cleanup() {
 // disk might be full.
 static std::string sigabrt_msg;
 
+#if defined(YOLOD_BAZEL_BUILD)
+static void sighandler(int signo, siginfo_t *info, void * /* ucontext */) {
+#else
 static void sighandler(int signo, siginfo_t *info, void *ucontext) {
+#endif
   static std::mutex mu;
   std::scoped_lock lock{mu};
 

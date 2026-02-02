@@ -112,7 +112,11 @@ static void r_claim_unresolved_symbols(Context<E> &ctx) {
   Timer t(ctx, "r_claim_unresolved_symbols");
 
   tbb::parallel_for_each(ctx.objs, [](ObjectFile<E> *file) {
+#if defined(YOLOD_BAZEL_BUILD)
+    for (i64 i = file->first_global; i < static_cast<int64_t>(file->elf_syms.size()); i++) {
+#else
     for (i64 i = file->first_global; i < file->elf_syms.size(); i++) {
+#endif
       const ElfSym<E> &esym = file->elf_syms[i];
       Symbol<E> &sym = *file->symbols[i];
       if (!esym.is_undef())

@@ -274,7 +274,11 @@ static void resolve_default_symver(Context<E> &ctx) {
 
   tbb::parallel_for_each(files, [](InputFile<E> *file) {
     std::span<Symbol<E> *> syms = file->get_global_syms();
+#if defined(YOLOD_BAZEL_BUILD)
+    for (i64 i = 0; i < static_cast<int64_t>(syms.size()); i++)
+#else
     for (i64 i = 0; i < syms.size(); i++)
+#endif
       if (syms[i]->is_versioned_default)
         syms[i] = (Symbol<E> *)syms[i]->origin;
   });
@@ -755,7 +759,11 @@ void create_internal_file(Context<E> &ctx) {
   };
 
   // Add --defsym'd symbols
+#if defined(YOLOD_BAZEL_BUILD)
+  for (i64 i = 0; i < static_cast<int64_t>(ctx.arg.defsyms.size()); i++)
+#else
   for (i64 i = 0; i < ctx.arg.defsyms.size(); i++)
+#endif
     add(ctx.arg.defsyms[i].first);
 
   // Add --section-order symbols
@@ -783,7 +791,11 @@ get_start_stop_name(Context<E> &ctx, Chunk<E> &chunk) {
       if (s.starts_with('.'))
         s = s.substr(1);
 
+#if defined(YOLOD_BAZEL_BUILD)
+      for (i64 i = 0; i < static_cast<int64_t>(s.size()); i++)
+#else
       for (i64 i = 0; i < s.size(); i++)
+#endif
         if (!isalnum(s[i]))
           s[i] = '_';
       return s;
@@ -901,7 +913,11 @@ void add_synthetic_symbols(Context<E> &ctx) {
   }
 
   // Handle --defsym symbols.
+#if defined(YOLOD_BAZEL_BUILD)
+  for (i64 i = 0; i < static_cast<int64_t>(ctx.arg.defsyms.size()); i++) {
+#else
   for (i64 i = 0; i < ctx.arg.defsyms.size(); i++) {
+#endif
     Symbol<E> *sym1 = ctx.arg.defsyms[i].first;
     std::variant<Symbol<E> *, u64> val = ctx.arg.defsyms[i].second;
 
@@ -1018,7 +1034,11 @@ R"(# This is an output of the mold linker's --print-dependencies option.
   }
 
   for (SharedFile<E> *file : ctx.dsos) {
+#if defined(YOLOD_BAZEL_BUILD)
+    for (i64 i = file->first_global; i < static_cast<int64_t>(file->symbols.size()); i++) {
+#else
     for (i64 i = file->first_global; i < file->symbols.size(); i++) {
+#endif
       ElfSym<E> &esym = file->elf_syms[i];
       Symbol<E> &sym = *file->symbols[i];
       if (esym.is_undef() && sym.file && sym.file != file)
@@ -1043,7 +1063,11 @@ static std::string create_response_file(Context<E> &ctx) {
     out << "\n";
   }
 
+#if defined(YOLOD_BAZEL_BUILD)
+  for (i64 i = 1; i < static_cast<int64_t>(ctx.cmdline_args.size()); i++) {
+#else
   for (i64 i = 1; i < ctx.cmdline_args.size(); i++) {
+#endif
     std::string_view arg = ctx.cmdline_args[i];
     if (arg != "-repro" && arg != "--repro")
       out << arg << "\n";
@@ -1086,7 +1110,11 @@ void check_duplicate_symbols(Context<E> &ctx) {
     if (!file->is_reachable)
       return;
 
+#if defined(YOLOD_BAZEL_BUILD)
+    for (i64 i = file->first_global; i < static_cast<int64_t>(file->elf_syms.size()); i++) {
+#else
     for (i64 i = file->first_global; i < file->elf_syms.size(); i++) {
+#endif
       const ElfSym<E> &esym = file->elf_syms[i];
       Symbol<E> &sym = *file->symbols[i];
 
@@ -1188,7 +1216,11 @@ void check_shlib_undefined(Context<E> &ctx) {
   if (do_test()) {
     tbb::parallel_for_each(ctx.dsos, [&](SharedFile<E> *file) {
       // Check if all undefined symbols have been resolved.
+#if defined(YOLOD_BAZEL_BUILD)
+      for (i64 i = 0; i < static_cast<int64_t>(file->elf_syms.size()); i++) {
+#else
       for (i64 i = 0; i < file->elf_syms.size(); i++) {
+#endif
         const ElfSym<E> &esym = file->elf_syms[i];
         Symbol<E> &sym = *file->symbols[i];
         if (esym.is_undef() && !esym.is_weak() && !sym.file &&
@@ -1242,14 +1274,22 @@ void check_symbol_types(Context<E> &ctx) {
   };
 
   tbb::parallel_for_each(ctx.objs, [&](ObjectFile<E> *file) {
+#if defined(YOLOD_BAZEL_BUILD)
+    for (i64 i = file->first_global; i < static_cast<int64_t>(file->elf_syms.size()); i++)
+#else
     for (i64 i = file->first_global; i < file->elf_syms.size(); i++)
+#endif
       if (Symbol<E> *sym = file->symbols[i];
           sym->file && sym->file != file)
         check(*file, *sym, sym->esym(), file->elf_syms[i]);
   });
 
   tbb::parallel_for_each(ctx.dsos, [&](SharedFile<E> *file) {
+#if defined(YOLOD_BAZEL_BUILD)
+    for (i64 i = file->first_global; i < static_cast<int64_t>(file->elf_syms.size()); i++) {
+#else
     for (i64 i = file->first_global; i < file->elf_syms.size(); i++) {
+#endif
       if (Symbol<E> *sym = file->symbols[i];
           sym->file && sym->file != file)
         check(*file, *sym, sym->esym(), file->elf_syms[i]);
@@ -1320,7 +1360,11 @@ void sort_init_fini(Context<E> &ctx) {
         }
         ranges::stable_sort(vec, {}, &Entry::prio);
 
+#if defined(YOLOD_BAZEL_BUILD)
+        for (i64 i = 0; i < static_cast<int64_t>(vec.size()); i++)
+#else
         for (i64 i = 0; i < vec.size(); i++)
+#endif
           osec->members[i] = vec[i].sect;
       }
     }
@@ -1347,7 +1391,11 @@ void sort_ctor_dtor(Context<E> &ctx) {
           vec.push_back({isec, get_ctor_dtor_priority(isec)});
         ranges::stable_sort(vec, {}, &Entry::prio);
 
+#if defined(YOLOD_BAZEL_BUILD)
+        for (i64 i = 0; i < static_cast<int64_t>(vec.size()); i++)
+#else
         for (i64 i = 0; i < vec.size(); i++)
+#endif
           osec->members[i] = vec[i].sect;
       }
     }
@@ -1379,7 +1427,11 @@ static bool is_dwarf32(Context<E> &ctx, InputSection<E> *isec) {
   isec->copy_contents_to(ctx, buf, 12);
   if (*(U32<E> *)buf != 0xffff'ffff)
     return true;
+#if defined(YOLOD_BAZEL_BUILD)
+  if (static_cast<int64_t>(*(U64<E> *)(buf + 4) + 12) == isec->sh_size)
+#else
   if (*(U64<E> *)(buf + 4) + 12 == isec->sh_size)
+#endif
     return false;
 
   // An input .debug_info section usually contains a single CU. However,
@@ -1553,7 +1605,11 @@ static void shuffle(std::vector<InputSection<E> *> &vec, u64 seed) {
   // shuffled, the exact order may be different across implementations.
   //
   // We are not using std::uniform_int_distribution for the same reason.
+#if defined(YOLOD_BAZEL_BUILD)
+  for (i64 i = 0; i < static_cast<int64_t>(vec.size()) - 1; i++)
+#else
   for (i64 i = 0; i < vec.size() - 1; i++)
+#endif
     std::swap(vec[i], vec[i + rand() % (vec.size() - i)]);
 }
 
@@ -1663,7 +1719,11 @@ void claim_unresolved_symbols(Context<E> &ctx) {
     if (file == ctx.internal_obj)
       return;
 
+#if defined(YOLOD_BAZEL_BUILD)
+    for (i64 i = file->first_global; i < static_cast<int64_t>(file->elf_syms.size()); i++) {
+#else
     for (i64 i = file->first_global; i < file->elf_syms.size(); i++) {
+#endif
       const ElfSym<E> &esym = file->elf_syms[i];
       Symbol<E> &sym = *file->symbols[i];
       if (!esym.is_undef())
@@ -1839,7 +1899,11 @@ void compute_imported_symbol_weakness(Context<E> &ctx) {
   Timer t(ctx, "compute_imported_symbol_weakness");
 
   tbb::parallel_for_each(ctx.objs, [](ObjectFile<E> *file) {
+#if defined(YOLOD_BAZEL_BUILD)
+    for (i64 i = file->first_global; i < static_cast<int64_t>(file->elf_syms.size()); i++) {
+#else
     for (i64 i = file->first_global; i < file->elf_syms.size(); i++) {
+#endif
       const ElfSym<E> &esym = file->elf_syms[i];
       Symbol<E> &sym = *file->symbols[i];
 
@@ -1868,7 +1932,11 @@ void report_undef_errors(Context<E> &ctx) {
        << (ctx.arg.demangle ? demangle(*sym) : sym->name())
        << "\n";
 
+#if defined(YOLOD_BAZEL_BUILD)
+    for (i64 i = 0; i < static_cast<int64_t>(errors.size()) && i < MAX_ERRORS; i++)
+#else
     for (i64 i = 0; i < errors.size() && i < MAX_ERRORS; i++)
+#endif
       ss << errors[i];
 
     if (MAX_ERRORS < errors.size())
@@ -1953,7 +2021,11 @@ void copy_chunks(Context<E> &ctx) {
     return chunk->shdr.sh_type == SHT_NOBITS;
   });
 
+#if defined(YOLOD_BAZEL_BUILD)
+  for (i64 i = 1; i < static_cast<int64_t>(chunks.size()); i++)
+#else
   for (i64 i = 1; i < chunks.size(); i++)
+#endif
     zero(chunks[i - 1], chunks[i]->shdr.sh_offset);
   zero(chunks.back(), ctx.output_file->filesize);
 }
@@ -2078,7 +2150,11 @@ void apply_version_script(Context<E> &ctx) {
     return str.find_first_of("*?[") != str.npos;
   };
 
+#if defined(YOLOD_BAZEL_BUILD)
+  for (i64 i = 0; i < static_cast<int64_t>(patterns.size()); i++) {
+#else
   for (i64 i = 0; i < patterns.size(); i++) {
+#endif
     VersionPattern &v = patterns[i];
     if (v.is_cpp) {
       if (!cpp_matcher.add(v.pattern, i))
@@ -2137,14 +2213,22 @@ void parse_symbol_version(Context<E> &ctx) {
   Timer t(ctx, "parse_symbol_version");
 
   std::unordered_map<std::string_view, u16> verdefs;
+#if defined(YOLOD_BAZEL_BUILD)
+  for (i64 i = 0; i < static_cast<int64_t>(ctx.arg.version_definitions.size()); i++)
+#else
   for (i64 i = 0; i < ctx.arg.version_definitions.size(); i++)
+#endif
     verdefs[ctx.arg.version_definitions[i]] = i + VER_NDX_LAST_RESERVED + 1;
 
   tbb::parallel_for_each(ctx.objs, [&](ObjectFile<E> *file) {
     if (file == ctx.internal_obj)
       return;
 
+#if defined(YOLOD_BAZEL_BUILD)
+    for (i64 i = file->first_global; i < static_cast<int64_t>(file->elf_syms.size()); i++) {
+#else
     for (i64 i = file->first_global; i < file->elf_syms.size(); i++) {
+#endif
       // Match VERSION part of symbol foo@VERSION with version definitions.
       if (!file->has_symver[i - file->first_global])
         continue;
@@ -2569,14 +2653,22 @@ void sort_output_sections_by_order(Context<E> &ctx) {
     if (!(flags & SHF_ALLOC))
       return INT32_MAX - 1;
 
+#if defined(YOLOD_BAZEL_BUILD)
+    for (i64 i = 0; i < static_cast<int64_t>(ctx.arg.section_order.size()); i++)
+#else
     for (i64 i = 0; i < ctx.arg.section_order.size(); i++)
+#endif
       if (SectionOrder &arg = ctx.arg.section_order[i];
           arg.type == SectionOrder::SECTION && arg.name == chunk->name)
         return i;
 
     std::string_view group = get_section_order_group(*chunk);
 
+#if defined(YOLOD_BAZEL_BUILD)
+    for (i64 i = 0; i < static_cast<int64_t>(ctx.arg.section_order.size()); i++)
+#else
     for (i64 i = 0; i < ctx.arg.section_order.size(); i++)
+#endif
       if (SectionOrder &arg = ctx.arg.section_order[i];
           arg.type == SectionOrder::GROUP && arg.name == group)
         return i;
@@ -2664,7 +2756,11 @@ static void set_virtual_addresses_regular(Context<E> &ctx) {
     return (chunk->shdr.sh_flags & SHF_TLS) && (chunk->shdr.sh_type == SHT_NOBITS);
   };
 
+#if defined(YOLOD_BAZEL_BUILD)
+  for (i64 i = 0; i < static_cast<int64_t>(chunks.size()); i++) {
+#else
   for (i64 i = 0; i < chunks.size(); i++) {
+#endif
     if (!(chunks[i]->shdr.sh_flags & SHF_ALLOC))
       continue;
 
@@ -2740,7 +2836,11 @@ static void set_virtual_addresses_regular(Context<E> &ctx) {
         addr2 = align_to(addr2, chunks[i]->shdr.sh_addralign);
         chunks[i]->shdr.sh_addr = addr2;
         addr2 += chunks[i]->shdr.sh_size;
+#if defined(YOLOD_BAZEL_BUILD)
+        if (i + 2 == static_cast<int64_t>(chunks.size()) || !is_tbss(chunks[i + 1]))
+#else
         if (i + 2 == chunks.size() || !is_tbss(chunks[i + 1]))
+#endif
           break;
         i++;
       }
@@ -2763,13 +2863,21 @@ static void set_virtual_addresses_by_order(Context<E> &ctx) {
   u64 addr = ctx.arg.image_base;
   i64 i = 0;
 
+#if defined(YOLOD_BAZEL_BUILD)
+  for (i64 j = 0; j < static_cast<int64_t>(ctx.arg.section_order.size()); j++) {
+#else
   for (i64 j = 0; j < ctx.arg.section_order.size(); j++) {
+#endif
     SectionOrder &ord = ctx.arg.section_order[j];
 
     switch (ord.type) {
     case SectionOrder::SECTION:
     case SectionOrder::GROUP:
+#if defined(YOLOD_BAZEL_BUILD)
+      for (; i < static_cast<int64_t>(vec.size()) && vec[i]->sect_order == j; i++) {
+#else
       for (; i < vec.size() && vec[i]->sect_order == j; i++) {
+#endif
         // Memory protection works on page size granularity. We need to
         // put sections with different memory attributes into different
         // pages. We do it by inserting a padding.
@@ -2832,7 +2940,11 @@ static i64 set_file_offsets(Context<E> &ctx) {
   u64 fileoff = 0;
   i64 i = 0;
 
+#if defined(YOLOD_BAZEL_BUILD)
+  while (i < static_cast<int64_t>(chunks.size())) {
+#else
   while (i < chunks.size()) {
+#endif
     Chunk<E> &first = *chunks[i];
 
     if (!(first.shdr.sh_flags & SHF_ALLOC)) {
@@ -2849,7 +2961,11 @@ static i64 set_file_offsets(Context<E> &ctx) {
       continue;
     }
 
+#if defined(YOLOD_BAZEL_BUILD)
+    if (static_cast<int64_t>(first.shdr.sh_addralign) > ctx.page_size)
+#else
     if (first.shdr.sh_addralign > ctx.page_size)
+#endif
       fileoff = align_to(fileoff, first.shdr.sh_addralign);
     else
       fileoff = align_with_skew(fileoff, ctx.page_size, first.shdr.sh_addr);
@@ -2861,7 +2977,11 @@ static i64 set_file_offsets(Context<E> &ctx) {
         fileoff + chunks[i]->shdr.sh_addr - first.shdr.sh_addr;
       i++;
 
+#if defined(YOLOD_BAZEL_BUILD)
+      if (i >= static_cast<int64_t>(chunks.size()) ||
+#else
       if (i >= chunks.size() ||
+#endif
           !(chunks[i]->shdr.sh_flags & SHF_ALLOC) ||
           chunks[i]->shdr.sh_type == SHT_NOBITS)
         break;
@@ -2883,7 +3003,11 @@ static i64 set_file_offsets(Context<E> &ctx) {
 
     fileoff = chunks[i - 1]->shdr.sh_offset + chunks[i - 1]->shdr.sh_size;
 
+#if defined(YOLOD_BAZEL_BUILD)
+    while (i < static_cast<int64_t>(chunks.size()) &&
+#else
     while (i < chunks.size() &&
+#endif
            (chunks[i]->shdr.sh_flags & SHF_ALLOC) &&
            chunks[i]->shdr.sh_type == SHT_NOBITS) {
       chunks[i]->shdr.sh_offset = fileoff;
@@ -2971,7 +3095,11 @@ i64 set_osec_offsets(Context<E> &ctx) {
     if (ctx.phdr) {
       i64 sz = ctx.phdr->shdr.sh_size;
       ctx.phdr->update_shdr(ctx);
+#if defined(YOLOD_BAZEL_BUILD)
+      if (sz < static_cast<int64_t>(ctx.phdr->shdr.sh_size))
+#else
       if (sz < ctx.phdr->shdr.sh_size)
+#endif
         continue;
     }
 
@@ -3179,7 +3307,11 @@ void fix_synthetic_symbols(Context<E> &ctx) {
   }
 
   // --defsym=sym=value symbols
+#if defined(YOLOD_BAZEL_BUILD)
+  for (i64 i = 0; i < static_cast<int64_t>(ctx.arg.defsyms.size()); i++) {
+#else
   for (i64 i = 0; i < ctx.arg.defsyms.size(); i++) {
+#endif
     Symbol<E> *sym = ctx.arg.defsyms[i].first;
     std::variant<Symbol<E> *, u64> val = ctx.arg.defsyms[i].second;
 
@@ -3448,7 +3580,11 @@ void write_separate_debug_file(Context<E> &ctx) {
   if (ctx.phdr) {
     i64 sz = ctx.phdr->phdrs.size();
     ctx.phdr->update_shdr(ctx);
+#if defined(YOLOD_BAZEL_BUILD)
+    assert(static_cast<int64_t>(ctx.phdr->phdrs.size()) <= sz);
+#else
     assert(ctx.phdr->phdrs.size() <= sz);
+#endif
     ctx.phdr->phdrs.resize(sz);
   }
 

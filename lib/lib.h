@@ -36,7 +36,11 @@
 #endif
 
 #define XXH_INLINE_ALL 1
+#if defined(YOLOD_BAZEL_BUILD)
+#include <xxhash/xxhash.h>
+#else
 #include "../third-party/xxhash/xxhash.h"
+#endif
 
 #ifdef NDEBUG
 # define unreachable() __builtin_unreachable()
@@ -192,7 +196,11 @@ inline i64 sign_extend(u64 val, i64 n) {
 }
 
 inline bool is_int(u64 val, i64 n) {
+#if defined(YOLOD_BAZEL_BUILD)
+  return sign_extend(val, n) == static_cast<int64_t>(val);
+#else
   return sign_extend(val, n) == val;
+#endif
 }
 
 template <typename T, typename Compare = std::less<T>>
@@ -327,7 +335,11 @@ inline u64 read_uleb(std::string_view str) {
 
 inline i64 uleb_size(u64 val) {
   for (int i = 1; i < 9; i++)
+#if defined(YOLOD_BAZEL_BUILD)
+    if (static_cast<int64_t>(val) < (1LL << (7 * i)))
+#else
     if (val < (1LL << (7 * i)))
+#endif
       return i;
   return 9;
 }

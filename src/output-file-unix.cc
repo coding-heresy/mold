@@ -172,7 +172,11 @@ void LockingOutputFile<E>::resize(Context<E> &ctx, i64 filesize) {
 }
 
 template <typename E>
+#if defined(YOLOD_BAZEL_BUILD)
+void LockingOutputFile<E>::close(Context<E> & /* ctx */) {
+#else
 void LockingOutputFile<E>::close(Context<E> &ctx) {
+#endif
   if (!this->is_unmapped)
     munmap(this->buf, this->filesize);
 

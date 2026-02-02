@@ -1,0 +1,57 @@
+
+module(
+    name = "yolod",
+    version = "2.40.4",
+)
+
+# TODO(bd) enable tbb for blake3?
+bazel_dep(
+    name = "blake3",
+    version = "1.8.2",
+)
+
+# TODO(bd) use thread building blocks from central registry instead of
+# local third-party directory?
+#
+# bazel_dep(
+#     name = "onetbb",
+#     version = "2022.2.0",
+# )
+
+bazel_dep(
+    name = "xxhash",
+    version = "0.8.3.bcr.1",
+)
+
+bazel_dep(
+    name = "zlib",
+    version = "1.3.1.bcr.8",
+)
+
+bazel_dep(
+    name = "zstd",
+    version = "1.5.7.bcr.1",
+)
+
+########################################
+# bazel_module_versions below here
+########################################
+
+bazel_dep(
+    name = "bazel_module_versions",
+    version = "0.0.0",
+)
+
+archive_override(
+    module_name = "bazel_module_versions",
+    integrity = "sha256-t0dFYSC417MvkHbDdhk8GePkp9r4nnVP0VnqGXSsHf8=",
+    strip_prefix = "bazel_module_versions-0.0.0",
+    urls = ["https://github.com/coding-heresy/bazel_module_versions/archive/refs/tags/0.0.0.tar.gz"],
+)
+
+module_versions = use_extension(
+    "@bazel_module_versions//:extensions.bzl",
+    "dependent_module_versions",
+)
+
+use_repo(module_versions, "module_versions")

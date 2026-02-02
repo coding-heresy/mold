@@ -47,7 +47,11 @@ static void finalize(UstarHeader &hdr) {
 
   // Compute checksum
   int sum = 0;
+#if defined(YOLOD_BAZEL_BUILD)
+  for (i64 i = 0; i < static_cast<int64_t>(sizeof(hdr)); i++)
+#else
   for (i64 i = 0; i < sizeof(hdr); i++)
+#endif
     sum += ((u8 *)&hdr)[i];
 
   // We need to convince the compiler that sum isn't too big to silence

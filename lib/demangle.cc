@@ -6,7 +6,10 @@
 #include <cxxabi.h>
 #endif
 
+#if !defined(YOLOD_BAZEL_BUILD)
+// yolod does not support rust
 #include "../third-party/rust-demangle/rust-demangle.h"
+#endif
 
 namespace mold {
 
@@ -30,6 +33,8 @@ std::optional<std::string_view> demangle_cpp(std::string_view name) {
   return {};
 }
 
+#if !defined(YOLOD_BAZEL_BUILD)
+// yolod does not support rust
 std::optional<std::string_view> demangle_rust(std::string_view name) {
   static thread_local char *buf;
   free(buf);
@@ -38,5 +43,6 @@ std::optional<std::string_view> demangle_rust(std::string_view name) {
     return buf;
   return {};
 }
+#endif
 
 } // namespace mold

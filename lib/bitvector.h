@@ -46,14 +46,22 @@ public:
 
   Bitvector &operator|=(const Bitvector &x) {
     assert(size == x.size);
+#if defined(YOLOD_BAZEL_BUILD)
+    for (i64 i = 0; i < static_cast<int64_t>(words.size()); i++)
+#else
     for (i64 i = 0; i < words.size(); i++)
+#endif
       words[i] |= x.words[i];
     return *this;
   }
 
   Bitvector &operator&=(const Bitvector &x) {
     assert(size == x.size);
+#if defined(YOLOD_BAZEL_BUILD)
+    for (i64 i = 0; i < static_cast<int64_t>(words.size()); i++)
+#else
     for (i64 i = 0; i < words.size(); i++)
+#endif
       words[i] &= x.words[i];
     return *this;
   }
@@ -67,7 +75,11 @@ public:
   }
 
   BitvectorProxy operator[](size_t pos) {
+#if defined(YOLOD_BAZEL_BUILD)
+    assert(static_cast<int64_t>(pos) < size);
+#else
     assert(pos < size);
+#endif
     return {words[pos / 64], pos % 64};
   }
 

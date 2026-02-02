@@ -14,13 +14,21 @@ static std::string_view get_line(std::string_view input, const char *pos) {
   assert(pos < input.data() + input.size());
 
   i64 start = input.rfind('\n', pos - input.data());
+#if defined(YOLOD_BAZEL_BUILD)
+  if (start == static_cast<int64_t>(input.npos))
+#else
   if (start == input.npos)
+#endif
     start = 0;
   else
     start++;
 
   i64 end = input.find('\n', pos - input.data());
+#if defined(YOLOD_BAZEL_BUILD)
+  if (end == static_cast<int64_t>(input.npos))
+#else
   if (end == input.npos)
+#endif
     end = input.size();
 
   return input.substr(start, end - start);
@@ -56,7 +64,11 @@ void Script<E>::tokenize() {
 
     if (input.starts_with("/*")) {
       i64 pos = input.find("*/", 2);
+#if defined(YOLOD_BAZEL_BUILD)
+      if (pos == static_cast<int64_t>(std::string_view::npos))
+#else
       if (pos == std::string_view::npos)
+#endif
         error(input, "unclosed comment");
       input = input.substr(pos + 2);
       continue;
@@ -64,7 +76,11 @@ void Script<E>::tokenize() {
 
     if (input[0] == '#') {
       i64 pos = input.find("\n", 1);
+#if defined(YOLOD_BAZEL_BUILD)
+      if (pos == static_cast<int64_t>(std::string_view::npos))
+#else
       if (pos == std::string_view::npos)
+#endif
         break;
       input = input.substr(pos + 1);
       continue;
@@ -72,7 +88,11 @@ void Script<E>::tokenize() {
 
     if (input[0] == '"') {
       i64 pos = input.find('"', 1);
+#if defined(YOLOD_BAZEL_BUILD)
+      if (pos == static_cast<int64_t>(std::string_view::npos))
+#else
       if (pos == std::string_view::npos)
+#endif
         error(input, "unclosed string literal");
       tokens.push_back(input.substr(0, pos + 1));
       input = input.substr(pos + 1);
@@ -85,7 +105,11 @@ void Script<E>::tokenize() {
 
     if (pos == 0)
       pos = 1;
+#if defined(YOLOD_BAZEL_BUILD)
+    else if (pos == static_cast<int64_t>(input.npos))
+#else
     else if (pos == input.npos)
+#endif
       pos = input.size();
 
     tokens.push_back(input.substr(0, pos));

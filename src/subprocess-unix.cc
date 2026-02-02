@@ -9,6 +9,7 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
+
 namespace mold {
 
 static int pipe_write_fd = -1;

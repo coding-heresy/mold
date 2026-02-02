@@ -93,7 +93,11 @@ private:
 template <typename E>
 class Out {
 public:
+#if defined(YOLOD_BAZEL_BUILD)
+  Out(Context<E> & /* ctx */) {}
+#else
   Out(Context<E> &ctx) {}
+#endif
 
   template <typename T> Out &operator<<(T &&val) {
     out << std::forward<T>(val);
@@ -268,7 +272,11 @@ struct __attribute__((aligned(4))) SectionFragment {
   SectionFragment(MergedSection<E> *sec, bool is_alive)
     : output_section(*sec), is_alive(is_alive) {}
 
+#if defined(YOLOD_BAZEL_BUILD)
+  u64 get_addr(Context<E> & /* ctx */) const {
+#else
   u64 get_addr(Context<E> &ctx) const {
+#endif
     return output_section.shdr.sh_addr + offset;
   }
 
@@ -421,7 +429,12 @@ struct CieRecord {
   std::span<ElfRel<E>> get_rels() const {
     i64 end = input_offset + size();
     i64 i = rel_idx;
+#if defined(YOLOD_BAZEL_BUILD)
+    while (i < static_cast<int64_t>(rels.size()) &&
+           static_cast<int64_t>(rels[i].r_offset) < end)
+#else
     while (i < rels.size() && rels[i].r_offset < end)
+#endif
       i++;
     return rels.subspan(rel_idx, i - rel_idx);
   }
@@ -457,7 +470,12 @@ struct FdeRecord {
     std::span<ElfRel<E>> rels = file.cies[cie_idx].rels;
     i64 end = input_offset + size(file);
     i64 i = rel_idx;
+#if defined(YOLOD_BAZEL_BUILD)
+    while (i < static_cast<int64_t>(rels.size()) &&
+           static_cast<int64_t>(rels[i].r_offset) < end)
+#else
     while (i < rels.size() && rels[i].r_offset < end)
+#endif
       i++;
     return rels.subspan(rel_idx, i - rel_idx);
   }
@@ -623,7 +641,11 @@ template <typename E>
 Chunk<E> *find_chunk(Context<E> &ctx, std::string_view name);
 
 template <typename E>
+#if defined(YOLOD_BAZEL_BUILD)
+u64 get_eflags(Context<E> & /* ctx */) {
+#else
 u64 get_eflags(Context<E> &ctx) {
+#endif
   return 0;
 }
 
@@ -646,12 +668,21 @@ public:
   virtual ~Chunk() = default;
   virtual bool is_header() { return false; }
   virtual OutputSection<E> *to_osec() { return nullptr; }
+#if defined(YOLOD_BAZEL_BUILD)
+  virtual void compute_section_size(Context<E> & /* ctx */) {}
+  virtual i64 get_reldyn_size(Context<E> & /* ctx */) const { return 0; }
+  virtual void construct_relr(Context<E> & /* ctx */) {}
+  virtual void copy_buf(Context<E> & /* ctx */) {}
+  virtual void write_to(Context<E> & /* ctx */, u8 * /* buf */) { unreachable(); }
+  virtual void update_shdr(Context<E> & /* ctx */) {}
+#else
   virtual void compute_section_size(Context<E> &ctx) {}
   virtual i64 get_reldyn_size(Context<E> &ctx) const { return 0; }
   virtual void construct_relr(Context<E> &ctx) {}
   virtual void copy_buf(Context<E> &ctx) {}
   virtual void write_to(Context<E> &ctx, u8 *buf) { unreachable(); }
   virtual void update_shdr(Context<E> &ctx) {}
+#endif
 
   std::string_view name;
   ElfShdr<E> shdr = { .sh_addralign = 1 };
@@ -665,8 +696,13 @@ public:
   // For example, range extension thunks adds function_name@thunk
   // symbol for each thunk entry. The following members are used
   // for such synthesizing symbols.
+#if defined(YOLOD_BAZEL_BUILD)
+  virtual void compute_symtab_size(Context<E> & /* ctx */) {}
+  virtual void populate_symtab(Context<E> & /* ctx */) {}
+#else
   virtual void compute_symtab_size(Context<E> &ctx) {}
   virtual void populate_symtab(Context<E> &ctx) {}
+#endif
 
   i64 local_symtab_idx = 0;
   i64 num_local_symtab = 0;
@@ -830,7 +866,11 @@ public:
   void add_tlsld(Context<E> &ctx);
 
   u64 get_tlsld_addr(Context<E> &ctx) const;
+#if defined(YOLOD_BAZEL_BUILD)
+  bool has_tlsld(Context<E> & /* ctx */) const { return tlsld_idx != -1; }
+#else
   bool has_tlsld(Context<E> &ctx) const { return tlsld_idx != -1; }
+#endif
   i64 get_reldyn_size(Context<E> &ctx) const override;
   void copy_buf(Context<E> &ctx) override;
 
@@ -1298,7 +1338,11 @@ public:
   }
 
   void add_symbol(Context<E> &ctx, Symbol<E> *sym);
+#if defined(YOLOD_BAZEL_BUILD)
+  i64 get_reldyn_size(Context<E> & /* ctx */) const override { return symbols.size(); }
+#else
   i64 get_reldyn_size(Context<E> &ctx) const override { return symbols.size(); }
+#endif
   void copy_buf(Context<E> &ctx) override;
 
   std::vector<Symbol<E> *> symbols;
@@ -1563,7 +1607,11 @@ protected:
 template <typename E>
 class MallocOutputFile : public OutputFile<E> {
 public:
+#if defined(YOLOD_BAZEL_BUILD)
+  MallocOutputFile(Context<E> & /* ctx */, std::string path, i64 filesize, int perm)
+#else
   MallocOutputFile(Context<E> &ctx, std::string path, i64 filesize, int perm)
+#endif
     : OutputFile<E>(path, filesize, false), ptr(new u8[filesize]),
       perm(perm) {
     this->buf = ptr.get();
@@ -2939,7 +2987,11 @@ inline u64 InputSection<E>::get_addr() const {
 
 template <typename E>
 inline std::string_view InputSection<E>::name() const {
+#if defined(YOLOD_BAZEL_BUILD)
+  if (static_cast<int64_t>(file.elf_sections.size()) <= shndx)
+#else
   if (file.elf_sections.size() <= shndx)
+#endif
     return (shdr().sh_flags & SHF_TLS) ? ".tls_common" : ".common";
   return file.shstrtab.data() + file.elf_sections[shndx].sh_name;
 }
@@ -2953,7 +3005,11 @@ template <typename E>
 i64 get_addend(u8 *loc, const ElfRel<E> &rel);
 
 template <typename E> requires (E::is_rela && !is_sh4<E>)
+#if defined(YOLOD_BAZEL_BUILD)
+inline i64 get_addend(u8 * /* loc */, const ElfRel<E> &rel) {
+#else
 inline i64 get_addend(u8 *loc, const ElfRel<E> &rel) {
+#endif
   return rel.r_addend;
 }
 
@@ -2966,11 +3022,19 @@ template <typename E>
 void write_addend(u8 *loc, i64 val, const ElfRel<E> &rel);
 
 template <typename E> requires (E::is_rela && !is_sh4<E>)
+#if defined(YOLOD_BAZEL_BUILD)
+void write_addend(u8 * /* loc */, i64 /* val */, const ElfRel<E> & /* rel */) {}
+#else
 void write_addend(u8 *loc, i64 val, const ElfRel<E> &rel) {}
+#endif
 
 template <typename E>
 inline ElfShdr<E> &InputSection<E>::shdr() const {
+#if defined(YOLOD_BAZEL_BUILD)
+  if (shndx < static_cast<int64_t>(file.elf_sections.size()))
+#else
   if (shndx < file.elf_sections.size())
+#endif
     return file.elf_sections[shndx];
   return file.elf_sections2[shndx - file.elf_sections.size()];
 }
@@ -2996,7 +3060,11 @@ inline std::span<FdeRecord<E>> InputSection<E>::get_fdes() const {
 
 template <typename E>
 std::pair<SectionFragment<E> *, i64>
+#if defined(YOLOD_BAZEL_BUILD)
+InputSection<E>::get_fragment(Context<E> & /* ctx */, const ElfRel<E> &rel) {
+#else
 InputSection<E>::get_fragment(Context<E> &ctx, const ElfRel<E> &rel) {
+#endif
   assert(!(shdr().sh_flags & SHF_ALLOC));
 
   const ElfSym<E> &esym = file.elf_syms[rel.r_sym];
@@ -3081,7 +3149,11 @@ MergeableSection<E>::get_fragment(i64 offset) {
 template <typename E>
 std::string_view MergeableSection<E>::get_contents(i64 i) {
   i64 cur = frag_offsets[i];
+#if defined(YOLOD_BAZEL_BUILD)
+  if (i == static_cast<int64_t>(frag_offsets.size()) - 1)
+#else
   if (i == frag_offsets.size() - 1)
+#endif
     return input_section->contents.substr(cur);
   return input_section->contents.substr(cur, frag_offsets[i + 1] - cur);
 }
@@ -3116,7 +3188,11 @@ InputFile<E>::get_string(Context<E> &ctx, const ElfShdr<E> &shdr) {
 
 template <typename E>
 inline std::string_view InputFile<E>::get_string(Context<E> &ctx, i64 idx) {
+#if defined(YOLOD_BAZEL_BUILD)
+  if (static_cast<int64_t>(elf_sections.size()) <= idx)
+#else
   if (elf_sections.size() <= idx)
+#endif
     Fatal(ctx) << *this << ": invalid section index: " << idx;
   return this->get_string(ctx, elf_sections[idx]);
 }
@@ -3596,7 +3672,11 @@ inline bool is_c_identifier(std::string_view s) {
 
   if (!is_alpha(s[0]))
     return false;
+#if defined(YOLOD_BAZEL_BUILD)
+  for (i64 i = 1; i < static_cast<int64_t>(s.size()); i++)
+#else
   for (i64 i = 1; i < s.size(); i++)
+#endif
     if (!is_alnum(s[i]))
       return false;
   return true;

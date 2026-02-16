@@ -47,7 +47,7 @@ static void finalize(UstarHeader &hdr) {
 
   // Compute checksum
   int sum = 0;
-  for (i64 i = 0; i < sizeof(hdr); i++)
+  for (i64 i = 0; i < (i64)sizeof(hdr); i++)
     sum += ((u8 *)&hdr)[i];
 
   // We need to convince the compiler that sum isn't too big to silence

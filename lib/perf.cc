@@ -89,7 +89,7 @@ void print_timer_records(
   for (i64 i = records.size() - 1; i >= 0; i--)
     records[i]->stop();
 
-  for (i64 i = 0; i < records.size(); i++) {
+  for (i64 i = 0; i < (i64)records.size(); i++) {
     TimerRecord &inner = *records[i];
     if (inner.parent)
       continue;

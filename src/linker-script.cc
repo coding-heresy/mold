@@ -14,13 +14,13 @@ static std::string_view get_line(std::string_view input, const char *pos) {
   assert(pos < input.data() + input.size());
 
   i64 start = input.rfind('\n', pos - input.data());
-  if (start == input.npos)
+  if (start == (i64)input.npos)
     start = 0;
   else
     start++;
 
   i64 end = input.find('\n', pos - input.data());
-  if (end == input.npos)
+  if (end == (i64)input.npos)
     end = input.size();
 
   return input.substr(start, end - start);
@@ -56,7 +56,7 @@ void Script<E>::tokenize() {
 
     if (input.starts_with("/*")) {
       i64 pos = input.find("*/", 2);
-      if (pos == std::string_view::npos)
+      if (pos == (i64)std::string_view::npos)
         error(input, "unclosed comment");
       input = input.substr(pos + 2);
       continue;
@@ -64,7 +64,7 @@ void Script<E>::tokenize() {
 
     if (input[0] == '#') {
       i64 pos = input.find("\n", 1);
-      if (pos == std::string_view::npos)
+      if (pos == (i64)std::string_view::npos)
         break;
       input = input.substr(pos + 1);
       continue;
@@ -72,7 +72,7 @@ void Script<E>::tokenize() {
 
     if (input[0] == '"') {
       i64 pos = input.find('"', 1);
-      if (pos == std::string_view::npos)
+      if (pos == (i64)std::string_view::npos)
         error(input, "unclosed string literal");
       tokens.push_back(input.substr(0, pos + 1));
       input = input.substr(pos + 1);
@@ -85,7 +85,7 @@ void Script<E>::tokenize() {
 
     if (pos == 0)
       pos = 1;
-    else if (pos == input.npos)
+    else if (pos == (i64)input.npos)
       pos = input.size();
 
     tokens.push_back(input.substr(0, pos));

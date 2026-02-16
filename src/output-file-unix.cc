@@ -172,7 +172,7 @@ void LockingOutputFile<E>::resize(Context<E> &ctx, i64 filesize) {
 }
 
 template <typename E>
-void LockingOutputFile<E>::close(Context<E> &ctx) {
+void LockingOutputFile<E>::close(Context<E> & /* ctx */) {
   if (!this->is_unmapped)
     munmap(this->buf, this->filesize);
 

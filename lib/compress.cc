@@ -108,7 +108,7 @@ ZlibCompressor::ZlibCompressor(u8 *buf, i64 size) {
 
   // Combine checksums
   checksum = adlers[0];
-  for (i64 i = 1; i < inputs.size(); i++)
+  for (i64 i = 1; i < (i64)inputs.size(); i++)
     checksum = adler32_combine(checksum, adlers[i], inputs[i].size());
 
   // Comput the total size
@@ -125,7 +125,7 @@ void ZlibCompressor::write_to(u8 *buf) {
   // Copy compressed data
   std::vector<i64> offsets(shards.size());
   offsets[0] = 2; // +2 for the header
-  for (i64 i = 1; i < shards.size(); i++)
+  for (i64 i = 1; i < (i64)shards.size(); i++)
     offsets[i] = offsets[i - 1] + shards[i - 1].size();
 
   tbb::parallel_for((i64)0, (i64)shards.size(), [&](i64 i) {
@@ -165,7 +165,7 @@ ZstdCompressor::ZstdCompressor(u8 *buf, i64 size) {
 void ZstdCompressor::write_to(u8 *buf) {
   // Copy compressed data
   std::vector<i64> offsets(shards.size());
-  for (i64 i = 1; i < shards.size(); i++)
+  for (i64 i = 1; i < (i64)shards.size(); i++)
     offsets[i] = offsets[i - 1] + shards[i - 1].size();
 
   tbb::parallel_for((i64)0, (i64)shards.size(), [&](i64 i) {

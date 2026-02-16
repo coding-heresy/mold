@@ -50,10 +50,10 @@ static bool is_gcc_lto_obj(MappedFile *mf, bool has_plugin) {
     };
 
     i64 i = 1;
-    while (i < elf_syms.size() && skip(elf_syms[i].st_type))
+    while (i < (i64)elf_syms.size() && skip(elf_syms[i].st_type))
       i++;
 
-    if (i < elf_syms.size() && elf_syms[i].st_shndx == SHN_COMMON) {
+    if (i < (i64)elf_syms.size() && elf_syms[i].st_shndx == SHN_COMMON) {
       std::string_view name =
         data + shdrs[sec.sh_link].sh_offset + elf_syms[i].st_name;
       if (name.starts_with("__gnu_lto_"))

@@ -435,7 +435,7 @@ template <>
 void InputSection<E>::apply_reloc_alloc(Context<E> &ctx, u8 *base) {
   std::span<const ElfRel<E>> rels = get_rels(ctx);
 
-  for (i64 i = 0; i < rels.size(); i++) {
+  for (i64 i = 0; i < (i64)rels.size(); i++) {
     const ElfRel<E> &rel = rels[i];
     if (rel.r_type == R_NONE)
       continue;
@@ -659,7 +659,7 @@ template <>
 void InputSection<E>::apply_reloc_nonalloc(Context<E> &ctx, u8 *base) {
   std::span<const ElfRel<E>> rels = get_rels(ctx);
 
-  for (i64 i = 0; i < rels.size(); i++) {
+  for (i64 i = 0; i < (i64)rels.size(); i++) {
     const ElfRel<E> &rel = rels[i];
     if (rel.r_type == R_NONE || record_undef_error(ctx, rel))
       continue;
@@ -755,7 +755,7 @@ void InputSection<E>::scan_relocations(Context<E> &ctx) {
   std::span<const ElfRel<E>> rels = get_rels(ctx);
 
   // Scan relocations
-  for (i64 i = 0; i < rels.size(); i++) {
+  for (i64 i = 0; i < (i64)rels.size(); i++) {
     const ElfRel<E> &rel = rels[i];
     if (rel.r_type == R_NONE || record_undef_error(ctx, rel))
       continue;
@@ -767,7 +767,7 @@ void InputSection<E>::scan_relocations(Context<E> &ctx) {
       sym.flags |= NEEDS_GOT | NEEDS_PLT;
 
     if (rel.r_type == R_X86_64_TLSGD || rel.r_type == R_X86_64_TLSLD) {
-      if (i + 1 == rels.size())
+      if (i + 1 == (i64)rels.size())
         Fatal(ctx) << *this << ": " << rel
                    << " must be followed by PLT or GOTPCREL";
 
@@ -909,7 +909,7 @@ void rewrite_endbr(Context<E> &ctx) {
     // loop.
     if (isec && isec->output_section &&
         (isec->shdr().sh_flags & SHF_EXECINSTR) &&
-        0 <= offset && offset <= isec->contents.size() - 4 &&
+        0 <= offset && offset <= (i64)isec->contents.size() - 4 &&
         memcmp(isec->contents.data() + offset, endbr64, 4) == 0)
       memcpy(ctx.buf + isec->output_section->shdr.sh_offset + isec->offset + offset,
              endbr64, 4);

@@ -274,7 +274,7 @@ static void resolve_default_symver(Context<E> &ctx) {
 
   tbb::parallel_for_each(files, [](InputFile<E> *file) {
     std::span<Symbol<E> *> syms = file->get_global_syms();
-    for (i64 i = 0; i < syms.size(); i++)
+    for (i64 i = 0; i < (i64)syms.size(); i++)
       if (syms[i]->is_versioned_default)
         syms[i] = (Symbol<E> *)syms[i]->origin;
   });
@@ -755,7 +755,7 @@ void create_internal_file(Context<E> &ctx) {
   };
 
   // Add --defsym'd symbols
-  for (i64 i = 0; i < ctx.arg.defsyms.size(); i++)
+  for (i64 i = 0; i < (i64)ctx.arg.defsyms.size(); i++)
     add(ctx.arg.defsyms[i].first);
 
   // Add --section-order symbols
@@ -783,7 +783,7 @@ get_start_stop_name(Context<E> &ctx, Chunk<E> &chunk) {
       if (s.starts_with('.'))
         s = s.substr(1);
 
-      for (i64 i = 0; i < s.size(); i++)
+      for (i64 i = 0; i < (i64)s.size(); i++)
         if (!isalnum(s[i]))
           s[i] = '_';
       return s;
@@ -901,7 +901,7 @@ void add_synthetic_symbols(Context<E> &ctx) {
   }
 
   // Handle --defsym symbols.
-  for (i64 i = 0; i < ctx.arg.defsyms.size(); i++) {
+  for (i64 i = 0; i < (i64)ctx.arg.defsyms.size(); i++) {
     Symbol<E> *sym1 = ctx.arg.defsyms[i].first;
     std::variant<Symbol<E> *, u64> val = ctx.arg.defsyms[i].second;
 
@@ -1018,7 +1018,7 @@ R"(# This is an output of the mold linker's --print-dependencies option.
   }
 
   for (SharedFile<E> *file : ctx.dsos) {
-    for (i64 i = file->first_global; i < file->symbols.size(); i++) {
+    for (i64 i = file->first_global; i < (i64)file->symbols.size(); i++) {
       ElfSym<E> &esym = file->elf_syms[i];
       Symbol<E> &sym = *file->symbols[i];
       if (esym.is_undef() && sym.file && sym.file != file)
@@ -1043,7 +1043,7 @@ static std::string create_response_file(Context<E> &ctx) {
     out << "\n";
   }
 
-  for (i64 i = 1; i < ctx.cmdline_args.size(); i++) {
+  for (i64 i = 1; i < (i64)ctx.cmdline_args.size(); i++) {
     std::string_view arg = ctx.cmdline_args[i];
     if (arg != "-repro" && arg != "--repro")
       out << arg << "\n";
@@ -1086,7 +1086,7 @@ void check_duplicate_symbols(Context<E> &ctx) {
     if (!file->is_reachable)
       return;
 
-    for (i64 i = file->first_global; i < file->elf_syms.size(); i++) {
+    for (i64 i = file->first_global; i < (i64)file->elf_syms.size(); i++) {
       const ElfSym<E> &esym = file->elf_syms[i];
       Symbol<E> &sym = *file->symbols[i];
 
@@ -1188,7 +1188,7 @@ void check_shlib_undefined(Context<E> &ctx) {
   if (do_test()) {
     tbb::parallel_for_each(ctx.dsos, [&](SharedFile<E> *file) {
       // Check if all undefined symbols have been resolved.
-      for (i64 i = 0; i < file->elf_syms.size(); i++) {
+      for (i64 i = 0; i < (i64)file->elf_syms.size(); i++) {
         const ElfSym<E> &esym = file->elf_syms[i];
         Symbol<E> &sym = *file->symbols[i];
         if (esym.is_undef() && !esym.is_weak() && !sym.file &&
@@ -1242,14 +1242,14 @@ void check_symbol_types(Context<E> &ctx) {
   };
 
   tbb::parallel_for_each(ctx.objs, [&](ObjectFile<E> *file) {
-    for (i64 i = file->first_global; i < file->elf_syms.size(); i++)
+    for (i64 i = file->first_global; i < (i64)file->elf_syms.size(); i++)
       if (Symbol<E> *sym = file->symbols[i];
           sym->file && sym->file != file)
         check(*file, *sym, sym->esym(), file->elf_syms[i]);
   });
 
   tbb::parallel_for_each(ctx.dsos, [&](SharedFile<E> *file) {
-    for (i64 i = file->first_global; i < file->elf_syms.size(); i++) {
+    for (i64 i = file->first_global; i < (i64)file->elf_syms.size(); i++) {
       if (Symbol<E> *sym = file->symbols[i];
           sym->file && sym->file != file)
         check(*file, *sym, sym->esym(), file->elf_syms[i]);
@@ -1320,7 +1320,7 @@ void sort_init_fini(Context<E> &ctx) {
         }
         ranges::stable_sort(vec, {}, &Entry::prio);
 
-        for (i64 i = 0; i < vec.size(); i++)
+        for (i64 i = 0; i < (i64)vec.size(); i++)
           osec->members[i] = vec[i].sect;
       }
     }
@@ -1347,7 +1347,7 @@ void sort_ctor_dtor(Context<E> &ctx) {
           vec.push_back({isec, get_ctor_dtor_priority(isec)});
         ranges::stable_sort(vec, {}, &Entry::prio);
 
-        for (i64 i = 0; i < vec.size(); i++)
+        for (i64 i = 0; i < (i64)vec.size(); i++)
           osec->members[i] = vec[i].sect;
       }
     }
@@ -1379,7 +1379,7 @@ static bool is_dwarf32(Context<E> &ctx, InputSection<E> *isec) {
   isec->copy_contents_to(ctx, buf, 12);
   if (*(U32<E> *)buf != 0xffff'ffff)
     return true;
-  if (*(U64<E> *)(buf + 4) + 12 == isec->sh_size)
+  if ((i64)*(U64<E> *)(buf + 4) + 12 == isec->sh_size)
     return false;
 
   // An input .debug_info section usually contains a single CU. However,
@@ -1553,7 +1553,7 @@ static void shuffle(std::vector<InputSection<E> *> &vec, u64 seed) {
   // shuffled, the exact order may be different across implementations.
   //
   // We are not using std::uniform_int_distribution for the same reason.
-  for (i64 i = 0; i < vec.size() - 1; i++)
+  for (i64 i = 0; i < (i64)vec.size() - 1; i++)
     std::swap(vec[i], vec[i + rand() % (vec.size() - i)]);
 }
 
@@ -1663,7 +1663,7 @@ void claim_unresolved_symbols(Context<E> &ctx) {
     if (file == ctx.internal_obj)
       return;
 
-    for (i64 i = file->first_global; i < file->elf_syms.size(); i++) {
+    for (i64 i = file->first_global; i < (i64)file->elf_syms.size(); i++) {
       const ElfSym<E> &esym = file->elf_syms[i];
       Symbol<E> &sym = *file->symbols[i];
       if (!esym.is_undef())
@@ -1839,7 +1839,7 @@ void compute_imported_symbol_weakness(Context<E> &ctx) {
   Timer t(ctx, "compute_imported_symbol_weakness");
 
   tbb::parallel_for_each(ctx.objs, [](ObjectFile<E> *file) {
-    for (i64 i = file->first_global; i < file->elf_syms.size(); i++) {
+    for (i64 i = file->first_global; i < (i64)file->elf_syms.size(); i++) {
       const ElfSym<E> &esym = file->elf_syms[i];
       Symbol<E> &sym = *file->symbols[i];
 
@@ -1868,7 +1868,7 @@ void report_undef_errors(Context<E> &ctx) {
        << (ctx.arg.demangle ? demangle(*sym) : sym->name())
        << "\n";
 
-    for (i64 i = 0; i < errors.size() && i < MAX_ERRORS; i++)
+    for (i64 i = 0; i < (i64)errors.size() && i < MAX_ERRORS; i++)
       ss << errors[i];
 
     if (MAX_ERRORS < errors.size())
@@ -1953,7 +1953,7 @@ void copy_chunks(Context<E> &ctx) {
     return chunk->shdr.sh_type == SHT_NOBITS;
   });
 
-  for (i64 i = 1; i < chunks.size(); i++)
+  for (i64 i = 1; i < (i64)chunks.size(); i++)
     zero(chunks[i - 1], chunks[i]->shdr.sh_offset);
   zero(chunks.back(), ctx.output_file->filesize);
 }
@@ -2078,7 +2078,7 @@ void apply_version_script(Context<E> &ctx) {
     return str.find_first_of("*?[") != str.npos;
   };
 
-  for (i64 i = 0; i < patterns.size(); i++) {
+  for (i64 i = 0; i < (i64)patterns.size(); i++) {
     VersionPattern &v = patterns[i];
     if (v.is_cpp) {
       if (!cpp_matcher.add(v.pattern, i))
@@ -2137,14 +2137,14 @@ void parse_symbol_version(Context<E> &ctx) {
   Timer t(ctx, "parse_symbol_version");
 
   std::unordered_map<std::string_view, u16> verdefs;
-  for (i64 i = 0; i < ctx.arg.version_definitions.size(); i++)
+  for (i64 i = 0; i < (i64)ctx.arg.version_definitions.size(); i++)
     verdefs[ctx.arg.version_definitions[i]] = i + VER_NDX_LAST_RESERVED + 1;
 
   tbb::parallel_for_each(ctx.objs, [&](ObjectFile<E> *file) {
     if (file == ctx.internal_obj)
       return;
 
-    for (i64 i = file->first_global; i < file->elf_syms.size(); i++) {
+    for (i64 i = file->first_global; i < (i64)file->elf_syms.size(); i++) {
       // Match VERSION part of symbol foo@VERSION with version definitions.
       if (!file->has_symver[i - file->first_global])
         continue;
@@ -2569,14 +2569,14 @@ void sort_output_sections_by_order(Context<E> &ctx) {
     if (!(flags & SHF_ALLOC))
       return INT32_MAX - 1;
 
-    for (i64 i = 0; i < ctx.arg.section_order.size(); i++)
+    for (i64 i = 0; i < (i64)ctx.arg.section_order.size(); i++)
       if (SectionOrder &arg = ctx.arg.section_order[i];
           arg.type == SectionOrder::SECTION && arg.name == chunk->name)
         return i;
 
     std::string_view group = get_section_order_group(*chunk);
 
-    for (i64 i = 0; i < ctx.arg.section_order.size(); i++)
+    for (i64 i = 0; i < (i64)ctx.arg.section_order.size(); i++)
       if (SectionOrder &arg = ctx.arg.section_order[i];
           arg.type == SectionOrder::GROUP && arg.name == group)
         return i;
@@ -2664,7 +2664,7 @@ static void set_virtual_addresses_regular(Context<E> &ctx) {
     return (chunk->shdr.sh_flags & SHF_TLS) && (chunk->shdr.sh_type == SHT_NOBITS);
   };
 
-  for (i64 i = 0; i < chunks.size(); i++) {
+  for (i64 i = 0; i < (i64)chunks.size(); i++) {
     if (!(chunks[i]->shdr.sh_flags & SHF_ALLOC))
       continue;
 
@@ -2740,7 +2740,7 @@ static void set_virtual_addresses_regular(Context<E> &ctx) {
         addr2 = align_to(addr2, chunks[i]->shdr.sh_addralign);
         chunks[i]->shdr.sh_addr = addr2;
         addr2 += chunks[i]->shdr.sh_size;
-        if (i + 2 == chunks.size() || !is_tbss(chunks[i + 1]))
+        if (i + 2 == (i64)chunks.size() || !is_tbss(chunks[i + 1]))
           break;
         i++;
       }
@@ -2763,13 +2763,13 @@ static void set_virtual_addresses_by_order(Context<E> &ctx) {
   u64 addr = ctx.arg.image_base;
   i64 i = 0;
 
-  for (i64 j = 0; j < ctx.arg.section_order.size(); j++) {
+  for (i64 j = 0; j < (i64)ctx.arg.section_order.size(); j++) {
     SectionOrder &ord = ctx.arg.section_order[j];
 
     switch (ord.type) {
     case SectionOrder::SECTION:
     case SectionOrder::GROUP:
-      for (; i < vec.size() && vec[i]->sect_order == j; i++) {
+      for (; i < (i64)vec.size() && vec[i]->sect_order == j; i++) {
         // Memory protection works on page size granularity. We need to
         // put sections with different memory attributes into different
         // pages. We do it by inserting a padding.
@@ -2832,7 +2832,7 @@ static i64 set_file_offsets(Context<E> &ctx) {
   u64 fileoff = 0;
   i64 i = 0;
 
-  while (i < chunks.size()) {
+  while (i < (i64)chunks.size()) {
     Chunk<E> &first = *chunks[i];
 
     if (!(first.shdr.sh_flags & SHF_ALLOC)) {
@@ -2849,7 +2849,7 @@ static i64 set_file_offsets(Context<E> &ctx) {
       continue;
     }
 
-    if (first.shdr.sh_addralign > ctx.page_size)
+    if ((i64)first.shdr.sh_addralign > ctx.page_size)
       fileoff = align_to(fileoff, first.shdr.sh_addralign);
     else
       fileoff = align_with_skew(fileoff, ctx.page_size, first.shdr.sh_addr);
@@ -2861,7 +2861,7 @@ static i64 set_file_offsets(Context<E> &ctx) {
         fileoff + chunks[i]->shdr.sh_addr - first.shdr.sh_addr;
       i++;
 
-      if (i >= chunks.size() ||
+      if (i >= (i64)chunks.size() ||
           !(chunks[i]->shdr.sh_flags & SHF_ALLOC) ||
           chunks[i]->shdr.sh_type == SHT_NOBITS)
         break;
@@ -2883,7 +2883,7 @@ static i64 set_file_offsets(Context<E> &ctx) {
 
     fileoff = chunks[i - 1]->shdr.sh_offset + chunks[i - 1]->shdr.sh_size;
 
-    while (i < chunks.size() &&
+    while (i < (i64)chunks.size() &&
            (chunks[i]->shdr.sh_flags & SHF_ALLOC) &&
            chunks[i]->shdr.sh_type == SHT_NOBITS) {
       chunks[i]->shdr.sh_offset = fileoff;
@@ -2971,7 +2971,7 @@ i64 set_osec_offsets(Context<E> &ctx) {
     if (ctx.phdr) {
       i64 sz = ctx.phdr->shdr.sh_size;
       ctx.phdr->update_shdr(ctx);
-      if (sz < ctx.phdr->shdr.sh_size)
+      if (sz < (i64)ctx.phdr->shdr.sh_size)
         continue;
     }
 
@@ -3179,7 +3179,7 @@ void fix_synthetic_symbols(Context<E> &ctx) {
   }
 
   // --defsym=sym=value symbols
-  for (i64 i = 0; i < ctx.arg.defsyms.size(); i++) {
+  for (i64 i = 0; i < (i64)ctx.arg.defsyms.size(); i++) {
     Symbol<E> *sym = ctx.arg.defsyms[i].first;
     std::variant<Symbol<E> *, u64> val = ctx.arg.defsyms[i].second;
 
@@ -3448,7 +3448,7 @@ void write_separate_debug_file(Context<E> &ctx) {
   if (ctx.phdr) {
     i64 sz = ctx.phdr->phdrs.size();
     ctx.phdr->update_shdr(ctx);
-    assert(ctx.phdr->phdrs.size() <= sz);
+    assert((i64)ctx.phdr->phdrs.size() <= sz);
     ctx.phdr->phdrs.resize(sz);
   }
 

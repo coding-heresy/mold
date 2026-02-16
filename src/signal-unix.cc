@@ -34,7 +34,7 @@ void cleanup() {
 // disk might be full.
 static std::string sigabrt_msg;
 
-static void sighandler(int signo, siginfo_t *info, void *ucontext) {
+static void sighandler(int signo, siginfo_t *info, void * /* ucontext */) {
   static std::mutex mu;
   std::scoped_lock lock{mu};
 

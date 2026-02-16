@@ -452,7 +452,7 @@ read_address_ranges(Context<E> &ctx, const Compunit &cu) {
     if (ranges.form == DW_FORM_sec_offset) {
       read_rnglist_range<E>(vec, buf + ranges.value, addrx, low_pc.value);
     } else {
-      if (rnglists_base == -1)
+      if ((i64)rnglists_base == -1)
         Fatal(ctx) << "--gdb-index: missing DW_AT_rnglists_base";
 
       u8 *base = buf + rnglists_base;
@@ -513,7 +513,7 @@ static i64 read_pubnames_cu(Context<E> &ctx, const PubnamesHdr &hdr,
   using Offset = decltype(hdr.size);
 
   auto get_cu = [&](i64 offset) {
-    for (i64 i = 0; i < cus.size(); i++)
+    for (i64 i = 0; i < (i64)cus.size(); i++)
       if (cus[i].offset == offset)
         return &cus[i];
     Fatal(ctx) << file << ": corrupted debug_info_offset";
@@ -732,7 +732,7 @@ void write_gdb_index(Context<E> &ctx) {
   }
 
   // Write address areas
-  for (i64 i = 0; i < cus.size(); i++) {
+  for (i64 i = 0; i < (i64)cus.size(); i++) {
     for (std::pair<u64, u64> range : cus[i].ranges) {
       *(ul64 *)p = range.first;
       *(ul64 *)(p + 8) = range.second;
@@ -758,11 +758,11 @@ void write_gdb_index(Context<E> &ctx) {
   }
 
   // Write types
-  for (i64 i = 0; i < cus.size(); i++) {
+  for (i64 i = 0; i < (i64)cus.size(); i++) {
     Compunit &cu = cus[i];
     u8 *base = buf + hdr.const_pool_offset;
 
-    for (i64 j = 0; j < cu.nametypes.size(); j++) {
+    for (i64 j = 0; j < (i64)cu.nametypes.size(); j++) {
       ul32 *p = (ul32 *)(base + cu.entries[j]->type_offset);
       i64 idx = ++p[0];
       p[idx] = (cu.nametypes[j].type << 24) | i;

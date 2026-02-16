@@ -102,7 +102,7 @@ static void uniquify_cies(Context<E> &ctx) {
   std::vector<CieRecord<E> *> cies;
 
   auto find = [&](CieRecord<E> &cie) -> i64 {
-    for (i64 i = 0; i < cies.size(); i++)
+    for (i64 i = 0; i < (i64)cies.size(); i++)
       if (cie_equals(cie, *cies[i]))
         return i;
     return -1;
@@ -124,7 +124,7 @@ template <typename E>
 static bool is_eligible(Context<E> &ctx, InputSection<E> &isec) {
   const ElfShdr<E> &shdr = isec.shdr();
   std::string_view name = isec.name();
-  
+
   if (shdr.sh_size == 0 || !(shdr.sh_flags & SHF_ALLOC) ||
       shdr.sh_type == SHT_NOBITS || is_c_identifier(name))
     return false;
@@ -181,7 +181,7 @@ struct LeafEq {
     if (x.size() != y.size())
       return false;
 
-    for (i64 i = 0; i < x.size(); i++)
+    for (i64 i = 0; i < (i64)x.size(); i++)
       if (x[i].get_contents(a->file).substr(8) !=
           y[i].get_contents(b->file).substr(8))
         return false;
@@ -297,7 +297,7 @@ static Digest compute_digest(Context<E> &ctx, InputSection<E> &isec) {
     }
   }
 
-  for (i64 i = 0; i < isec.get_rels(ctx).size(); i++) {
+  for (i64 i = 0; i < (i64)isec.get_rels(ctx).size(); i++) {
     const ElfRel<E> &rel = isec.get_rels(ctx)[i];
     hash(rel.r_offset);
     hash(rel.r_type);
@@ -324,7 +324,7 @@ static std::vector<InputSection<E> *> gather_sections(Context<E> &ctx) {
   });
 
   std::vector<i64> section_indices(ctx.objs.size());
-  for (i64 i = 0; i < ctx.objs.size() - 1; i++)
+  for (i64 i = 0; i < (i64)ctx.objs.size() - 1; i++)
     section_indices[i + 1] = section_indices[i] + num_sections[i];
 
   std::vector<InputSection<E> *> sections(
@@ -377,7 +377,7 @@ static void gather_edges(Context<E> &ctx,
     InputSection<E> &isec = *sections[i];
     assert(isec.icf_eligible);
 
-    for (i64 j = 0; j < isec.get_rels(ctx).size(); j++) {
+    for (i64 j = 0; j < (i64)isec.get_rels(ctx).size(); j++) {
       const ElfRel<E> &rel = isec.get_rels(ctx)[j];
       Symbol<E> &sym = *isec.file.symbols[rel.r_sym];
       if (!sym.get_frag())
@@ -387,7 +387,7 @@ static void gather_edges(Context<E> &ctx,
     }
   });
 
-  for (i64 i = 0; i < num_edges.size() - 1; i++)
+  for (i64 i = 0; i < (i64)num_edges.size() - 1; i++)
     edge_indices[i + 1] = edge_indices[i] + num_edges[i];
 
   edges.resize(edge_indices.back() + num_edges.back());

@@ -192,7 +192,7 @@ inline i64 sign_extend(u64 val, i64 n) {
 }
 
 inline bool is_int(u64 val, i64 n) {
-  return sign_extend(val, n) == val;
+  return sign_extend(val, n) == (i64)val;
 }
 
 template <typename T, typename Compare = std::less<T>>
@@ -327,7 +327,7 @@ inline u64 read_uleb(std::string_view str) {
 
 inline i64 uleb_size(u64 val) {
   for (int i = 1; i < 9; i++)
-    if (val < (1LL << (7 * i)))
+    if ((i64)val < (1LL << (7 * i)))
       return i;
   return 9;
 }

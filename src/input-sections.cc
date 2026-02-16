@@ -21,7 +21,7 @@ bool cie_equals(const CieRecord<E> &a, const CieRecord<E> &b) {
   if (x.size() != y.size())
     return false;
 
-  for (i64 i = 0; i < x.size(); i++)
+  for (i64 i = 0; i < (i64)x.size(); i++)
     if (x[i].r_offset - a.input_offset != y[i].r_offset - b.input_offset ||
         x[i].r_type != y[i].r_type ||
         a.file.symbols[x[i].r_sym] != b.file.symbols[y[i].r_sym] ||
@@ -33,7 +33,7 @@ bool cie_equals(const CieRecord<E> &a, const CieRecord<E> &b) {
 template <typename E>
 InputSection<E>::InputSection(Context<E> &ctx, ObjectFile<E> &file, i64 shndx)
   : file(file), shndx(shndx) {
-  if (shndx < file.elf_sections.size())
+  if (shndx < (i64)file.elf_sections.size())
     contents = {(char *)file.mf->data + shdr().sh_offset, (size_t)shdr().sh_size};
 
   if (shdr().sh_flags & SHF_COMPRESSED) {
@@ -92,8 +92,8 @@ void InputSection<E>::copy_contents_to(Context<E> &ctx, u8 *buf, i64 sz) {
     s.avail_out = sz;
 
     int r;
-    while (s.total_out < sz && (r = inflate(&s, Z_NO_FLUSH)) == Z_OK);
-    if (s.total_out < sz && r != Z_STREAM_END)
+    while ((i64)s.total_out < sz && (r = inflate(&s, Z_NO_FLUSH)) == Z_OK);
+    if ((i64)s.total_out < sz && r != Z_STREAM_END)
       Fatal(ctx) << *this << ": uncompress failed: " << s.msg;
     inflateEnd(&s);
     msan_unpoison(buf, sz);
@@ -285,7 +285,8 @@ InputSection<E>::get_func_name(Context<E> &ctx, i64 offset) const {
     if (sym->file == &file)
       if (const ElfSym<E> &esym = sym->esym();
           esym.st_shndx == shndx && esym.st_type == STT_FUNC &&
-          esym.st_value <= offset && offset < esym.st_value + esym.st_size)
+          (i64)esym.st_value <= offset &&
+          offset < (i64)(esym.st_value + esym.st_size))
         return ctx.arg.demangle ? demangle(*sym) : sym->name();
   return "";
 }
@@ -364,7 +365,7 @@ static size_t find_null(std::string_view data, i64 pos, i64 entsize) {
   if (entsize == 1)
     return data.find('\0', pos);
 
-  for (; pos <= data.size() - entsize; pos += entsize)
+  for (; pos <= (i64)data.size() - entsize; pos += entsize)
     if (data.substr(pos, entsize).find_first_not_of('\0') == data.npos)
       return pos;
 
@@ -398,7 +399,7 @@ void MergeableSection<E>::split_contents(Context<E> &ctx) {
 
   // Split sections
   if (parent.shdr.sh_flags & SHF_STRINGS) {
-    for (i64 pos = 0; pos < data.size();) {
+    for (i64 pos = 0; pos < (i64)data.size();) {
       frag_offsets.push_back(pos);
       size_t end = find_null(data, pos, entsize);
       if (end == data.npos)
@@ -411,7 +412,7 @@ void MergeableSection<E>::split_contents(Context<E> &ctx) {
                  << ": section size is not multiple of sh_entsize";
     frag_offsets.reserve(data.size() / entsize);
 
-    for (i64 pos = 0; pos < data.size(); pos += entsize)
+    for (i64 pos = 0; pos < (i64)data.size(); pos += entsize)
       frag_offsets.push_back(pos);
   }
 
@@ -419,7 +420,7 @@ void MergeableSection<E>::split_contents(Context<E> &ctx) {
   HyperLogLog estimator;
   hashes.reserve(frag_offsets.size());
 
-  for (i64 i = 0; i < frag_offsets.size(); i++) {
+  for (i64 i = 0; i < (i64)frag_offsets.size(); i++) {
     u64 hash = hash_string(get_contents(i));
     hashes.push_back(hash);
     estimator.insert(hash);
@@ -434,7 +435,7 @@ void MergeableSection<E>::split_contents(Context<E> &ctx) {
 template <typename E>
 void MergeableSection<E>::resolve_contents(Context<E> &ctx) {
   fragments.reserve(frag_offsets.size());
-  for (i64 i = 0; i < frag_offsets.size(); i++)
+  for (i64 i = 0; i < (i64)frag_offsets.size(); i++)
     fragments.push_back(parent.insert(ctx, get_contents(i), hashes[i], p2align));
 
   // Reclaim memory as we'll never use this vector again

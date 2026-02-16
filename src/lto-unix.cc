@@ -162,7 +162,7 @@ static PluginStatus register_cleanup_hook(CleanupHandler fn) {
 }
 
 static PluginStatus
-add_symbols(void *handle, int nsyms, const PluginSymbol *psyms) {
+add_symbols(void * /* handle */, int nsyms, const PluginSymbol *psyms) {
   LOG << "add_symbols: " << nsyms << "\n";
   assert(phase == 1);
   plugin_symbols = {psyms, psyms + nsyms};
@@ -191,7 +191,7 @@ static PluginStatus add_input_file(const char *path) {
 }
 
 static PluginStatus
-get_input_file(const void *handle, struct PluginInputFile *file) {
+get_input_file(const void * /* handle */, struct PluginInputFile * /* file */) {
   LOG << "get_input_file\n";
   return LDPS_OK;
 }
@@ -205,12 +205,12 @@ static PluginStatus release_input_file(const void *handle) {
   return LDPS_OK;
 }
 
-static PluginStatus add_input_library(const char *path) {
+static PluginStatus add_input_library(const char * /* path */) {
   LOG << "add_input_library\n";
   return LDPS_OK;
 }
 
-static PluginStatus set_extra_library_path(const char *path) {
+static PluginStatus set_extra_library_path(const char * /* path */) {
   LOG << "set_extra_library_path\n";
   return LDPS_OK;
 }
@@ -225,35 +225,35 @@ static PluginStatus get_view(const void *handle, const void **view) {
 }
 
 static PluginStatus
-get_input_section_count(const void *handle, int *count) {
+get_input_section_count(const void * /* handle */, int * /* count */) {
   LOG << "get_input_section_count\n";
   return LDPS_OK;
 }
 
 static PluginStatus
-get_input_section_type(const PluginSection section, int *type) {
+get_input_section_type(const PluginSection /* section */, int * /* type */) {
   LOG << "get_input_section_type\n";
   return LDPS_OK;
 }
 
 static PluginStatus
-get_input_section_name(const PluginSection section,
-                       char **section_name) {
+get_input_section_name(const PluginSection /* section */,
+                       char ** /* section_name */) {
   LOG << "get_input_section_name\n";
   return LDPS_OK;
 }
 
 static PluginStatus
-get_input_section_contents(const PluginSection section,
-                           const char **section_contents,
-                           size_t *len) {
+get_input_section_contents(const PluginSection /* section */,
+                           const char ** /* section_contents */,
+                           size_t * /* len */) {
   LOG << "get_input_section_contents\n";
   return LDPS_OK;
 }
 
 static PluginStatus
-update_section_order(const PluginSection *section_list,
-                     int num_sections) {
+update_section_order(const PluginSection * /* section_list */,
+                     int /* num_sections */) {
   LOG << "update_section_order\n";
   return LDPS_OK;
 }
@@ -264,7 +264,7 @@ static PluginStatus allow_section_ordering() {
 }
 
 static PluginStatus
-get_symbols_v1(const void *handle, int nsyms, PluginSymbol *psyms) {
+get_symbols_v1(const void * /* handle */, int /* nsyms */, PluginSymbol * /* psyms */) {
   unreachable();
 }
 
@@ -379,45 +379,45 @@ static PluginStatus allow_unique_segment_for_sections() {
 }
 
 static PluginStatus
-unique_segment_for_sections(const char *segment_name,
-                            uint64_t flags,
-                            uint64_t align,
-                            const PluginSection *section_list,
-                            int num_sections) {
+unique_segment_for_sections(const char * /* segment_name */,
+                            uint64_t /* flags */,
+                            uint64_t /* align */,
+                            const PluginSection * /* section_list */,
+                            int /* num_sections */) {
   LOG << "unique_segment_for_sections\n";
   return LDPS_OK;
 }
 
 static PluginStatus
-get_input_section_alignment(const PluginSection section,
-                            int *addralign) {
+get_input_section_alignment(const PluginSection /* section */,
+                            int * /* addralign */) {
   LOG << "get_input_section_alignment\n";
   return LDPS_OK;
 }
 
 static PluginStatus
-get_input_section_size(const PluginSection section, uint64_t *size) {
+get_input_section_size(const PluginSection /* section */, uint64_t * /* size */) {
   LOG << "get_input_section_size\n";
   return LDPS_OK;
 }
 
 template <typename E>
 static PluginStatus
-register_new_input_hook(NewInputHandler fn) {
+register_new_input_hook(NewInputHandler /* fn */) {
   LOG << "register_new_input_hook\n";
   return LDPS_OK;
 }
 
 static PluginStatus
-get_wrap_symbols(uint64_t *num_symbols, const char ***wrap_symbols) {
+get_wrap_symbols(uint64_t * /* num_symbols */, const char *** /* wrap_symbols */) {
   LOG << "get_wrap_symbols\n";
   return LDPS_OK;
 }
 
 template <typename E>
 static PluginLinkerAPIVersion
-get_api_version(const char *plugin_identifier,
-                unsigned plugin_version,
+get_api_version(const char * /* plugin_identifier */,
+                unsigned /* plugin_version */,
                 int minimal_api_supported,
                 int maximal_api_supported,
                 const char **linker_identifier,
@@ -650,7 +650,7 @@ ObjectFile<E> *read_lto_object(Context<E> &ctx, MappedFile *mf) {
   obj->lto_comdat_groups.resize(plugin_symbols.size() + 1);
   i64 strtab_offset = 1;
 
-  for (i64 i = 0; i < plugin_symbols.size(); i++) {
+  for (i64 i = 0; i < (i64)plugin_symbols.size(); i++) {
     PluginSymbol &psym = plugin_symbols[i];
     obj->lto_elf_syms[i + 1] = to_elf_sym<E>(psym);
     obj->lto_elf_syms[i + 1].st_name = strtab_offset;

@@ -46,14 +46,14 @@ public:
 
   Bitvector &operator|=(const Bitvector &x) {
     assert(size == x.size);
-    for (i64 i = 0; i < words.size(); i++)
+    for (i64 i = 0; i < (i64)words.size(); i++)
       words[i] |= x.words[i];
     return *this;
   }
 
   Bitvector &operator&=(const Bitvector &x) {
     assert(size == x.size);
-    for (i64 i = 0; i < words.size(); i++)
+    for (i64 i = 0; i < (i64)words.size(); i++)
       words[i] &= x.words[i];
     return *this;
   }
@@ -67,7 +67,7 @@ public:
   }
 
   BitvectorProxy operator[](size_t pos) {
-    assert(pos < size);
+    assert((i64)pos < size);
     return {words[pos / 64], pos % 64};
   }
 

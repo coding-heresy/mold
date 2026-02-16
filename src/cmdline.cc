@@ -431,7 +431,7 @@ static std::vector<u8> parse_hex_build_id(Context<E> &ctx, std::string_view arg)
     Fatal(ctx) << "invalid build-id: " << arg;
 
   std::vector<u8> vec;
-  for (i64 i = 2; i < arg.size(); i += 2)
+  for (i64 i = 2; i < (i64)arg.size(); i += 2)
     vec.push_back((from_hex(arg[i]) << 4) | from_hex(arg[i + 1]));
   return vec;
 }
@@ -464,7 +464,7 @@ split_string(std::string_view str, std::string_view sep) {
 
   for (;;) {
     i64 pos = str.find_first_of(sep);
-    if (pos == str.npos) {
+    if (pos == (i64)str.npos) {
       vec.push_back(str);
       break;
     }
@@ -578,6 +578,7 @@ parse_defsym_value(Context<E> &ctx, std::string_view s) {
   return get_symbol(ctx, s);
 }
 
+#if HAVE_UNAME
 // Parses a kernel version string, e.g. "6.8.0-47-generic".
 static std::tuple<int, int, int>
 parse_kernel_version(std::string str) {
@@ -589,6 +590,7 @@ parse_kernel_version(std::string str) {
     return {0, 0, 0};
   return {std::stoi(m[1]), std::stoi(m[2]), std::stoi(m[3])};
 }
+#endif
 
 // Version 6.11 and 6.12 of the Linux kernel does not return ETXTBSY for
 // open(2) on an executable file that is currently running. This function
@@ -1599,7 +1601,7 @@ std::vector<std::string> parse_nonpositional_args(Context<E> &ctx) {
 
   ctx.arg.undefined.push_back(ctx.arg.entry);
 
-  for (i64 i = 0; i < ctx.arg.defsyms.size(); i++) {
+  for (i64 i = 0; i < (i64)ctx.arg.defsyms.size(); i++) {
     std::variant<Symbol<E> *, u64> &val = ctx.arg.defsyms[i].second;
     if (Symbol<E> **sym = std::get_if<Symbol<E> *>(&val))
       ctx.arg.undefined.push_back(*sym);
